@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { CRMProvider } from "./context/CRMContext";
+import AppShell from "./components/AppShell";
+import { Geist } from "next/font/google";
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+
+export const metadata: Metadata = {
+  title: "LegalDesk — Lawyer & Case Management CRM",
+  description:
+    "Complete legal practice management for advocates: clients, cases, hearings, documents, acts, and advocate assignments.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={cn("h-full antialiased", "font-sans", geist.variable)}>
+      <body className="min-h-full flex flex-col bg-[#F4F6F9] text-[#1A2538] font-sans">
+        <CRMProvider>
+          <AppShell>{children}</AppShell>
+        </CRMProvider>
+      </body>
+    </html>
+  );
+}
