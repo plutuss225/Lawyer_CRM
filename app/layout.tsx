@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={cn("h-full antialiased", "font-sans", geist.variable)}>
-      <body className="min-h-full flex flex-col bg-[#F4F6F9] text-[#1A2538] font-sans">
+      <body className="min-h-full flex flex-col bg-[#FAF7F0] text-[#1A2538] font-sans">
         <CRMProvider>
           <AppShell>{children}</AppShell>
         </CRMProvider>

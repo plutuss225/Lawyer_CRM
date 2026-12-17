@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useCRM } from "../context/CRMContext";
 import { SearchIcon } from "../components/Icons";
@@ -244,6 +244,8 @@ export default function ActsPage() {
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [goToSection, setGoToSection] = useState("");
   const [copied, setCopied] = useState(false);
+  const sectionsPanelRef = useRef<HTMLDivElement | null>(null);
+  const sectionDetailRef = useRef<HTMLDivElement | null>(null);
 
   const filteredActs = useMemo(() => {
     const q = actSearch.toLowerCase();
@@ -271,6 +273,27 @@ export default function ActsPage() {
   const handleSelectAct = (act: RichAct) => {
     setSelectedActId(act.id);
     setSelectedSectionNum(act.sections[0]?.number || "");
+    setActiveSubTab("Sections");
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      requestAnimationFrame(() => {
+        sectionsPanelRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+  };
+
+  const handleSelectSection = (sectionNumber: string) => {
+    setSelectedSectionNum(sectionNumber);
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      requestAnimationFrame(() => {
+        sectionDetailRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
   };
 
   const toggleBookmark = () => {
@@ -348,7 +371,7 @@ export default function ActsPage() {
                   onClick={() => handleSelectAct(act)}
                   className={`flex w-full items-center justify-between px-4 py-3 text-left transition ${
                     active
-                      ? "bg-[#FDF3E3] border-l-4 border-l-[#C5A065]"
+                      ? "bg-[#FAF7F0] border-l-4 border-l-[#B47B14]"
                       : "hover:bg-slate-50"
                   }`}
                 >
@@ -372,7 +395,7 @@ export default function ActsPage() {
           {/* Dark Navy Act Header */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#14243B] p-5 text-white shadow-xs">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#C5A065]/20 text-xl">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#D99B26]/20 text-xl">
                 📜
               </div>
               <div>
@@ -384,7 +407,7 @@ export default function ActsPage() {
             </div>
             <button
               onClick={toggleBookmark}
-              className="rounded-xl bg-[#C5A065] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#b38e54]"
+              className="rounded-xl bg-[#CB8F1F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#B47B14] transition"
             >
               {bookmarks.includes(currentAct.id)
                 ? "★ Bookmarked"
@@ -414,7 +437,10 @@ export default function ActsPage() {
           {/* Sections Split View */}
           {activeSubTab === "Sections" && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-12 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="md:col-span-5 space-y-2 border-r border-slate-100 pr-2">
+              <div
+                ref={sectionsPanelRef}
+                className="md:col-span-5 space-y-2 border-r border-slate-100 pr-2 scroll-mt-20"
+              >
                 <p className="text-xs font-bold text-slate-500 uppercase">
                   Sections ({currentAct.totalSections})
                 </p>
@@ -422,10 +448,10 @@ export default function ActsPage() {
                   {currentAct.sections.map((sec) => (
                     <button
                       key={sec.number}
-                      onClick={() => setSelectedSectionNum(sec.number)}
+                      onClick={() => handleSelectSection(sec.number)}
                       className={`w-full rounded-xl p-3 text-left transition ${
                         sec.number === currentSection.number
-                          ? "bg-[#FDF3E3] border border-[#E6CFA8]"
+                          ? "bg-[#FAF7F0] border border-[#D99B26]/60"
                           : "hover:bg-slate-50 border border-transparent"
                       }`}
                     >
@@ -438,9 +464,12 @@ export default function ActsPage() {
                 </div>
               </div>
 
-              <div className="md:col-span-7 space-y-2 pl-1">
+              <div
+                ref={sectionDetailRef}
+                className="md:col-span-7 space-y-2 pl-1 scroll-mt-20"
+              >
                 <div className="flex items-center justify-between">
-                  <span className="rounded-md bg-[#C5A065] px-2.5 py-1 text-xs font-bold text-white">
+                  <span className="rounded-md bg-[#B47B14] px-2.5 py-1 text-xs font-bold text-white">
                     Section {currentSection.number}
                   </span>
                   <div className="flex gap-2">

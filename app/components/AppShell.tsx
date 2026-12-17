@@ -49,22 +49,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   } = useCRM();
 
   return (
-    <div className="flex min-h-screen bg-[#F4F6F9] text-[#1A2538]">
+    <div className="flex min-h-screen bg-[#FAF7F0] text-[#1A2538]">
       {/* Left Sidebar */}
-      <aside className="hidden md:flex sticky top-0 h-screen w-64 flex-col justify-between bg-[#14243B] text-white shrink-0">
+      <aside className="hidden md:flex sticky top-0 h-screen w-64 flex-col justify-between border-r border-[#E8DFCE] bg-white text-[#1A2538] shrink-0">
         <div>
           <Link
             href="/"
-            className="flex items-center gap-3 px-6 py-6 border-b border-white/10"
+            className="flex items-center gap-3 px-6 py-6 border-b border-[#E8DFCE]"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#B89B72]/20 text-[#D4AD6A]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FAF7F0] border border-[#D99B26]/40 text-[#B47B14]">
               <ScalesIcon className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-white">
+              <h1 className="text-xl font-bold tracking-tight text-[#1A2538]">
                 LegalDesk
               </h1>
-              <p className="text-[11px] text-slate-400">Advocate CRM</p>
+              <p className="text-[11px] font-medium text-[#B47B14]">Advocate CRM</p>
             </div>
           </Link>
 
@@ -78,8 +78,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
                     isActive
-                      ? "bg-gradient-to-r from-[#9E835C] to-[#B89B72] text-white shadow-sm"
-                      : "text-slate-300 hover:bg-white/5 hover:text-white"
+                      ? "bg-gradient-to-r from-[#B47B14] to-[#D99B26] text-white shadow-sm"
+                      : "text-slate-600 hover:bg-[#FAF7F0] hover:text-[#1A2538]"
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
@@ -90,16 +90,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        <div className="border-t border-white/10 p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#B89B72] text-xs font-bold text-[#14243B]">
+        <div className="border-t border-[#E8DFCE] p-4">
+          <div className="flex items-center gap-3 rounded-xl bg-[#FAF7F0] border border-[#E8DFCE] px-3 py-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-xs font-bold text-white">
               RK
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">
+              <p className="truncate text-sm font-semibold text-[#1A2538]">
                 Rajesh Kumar
               </p>
-              <p className="truncate text-xs text-slate-400">
+              <p className="truncate text-xs text-slate-500">
                 Managing Partner
               </p>
             </div>
@@ -134,7 +134,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#14243B] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#1e3556] transition whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#CA8E1F] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#B47B14] transition whitespace-nowrap"
             >
               <PlusIcon className="w-4 h-4" />
               <span className="hidden sm:inline">Add Client &amp; Case</span>
@@ -169,7 +169,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-3"
                   >
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#B89B72]/20 text-[#D4AD6A]">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#CB8F1F]/20 text-[#CB8F1F]">
                       <ScalesIcon className="w-5 h-5" />
                     </div>
                     <div>

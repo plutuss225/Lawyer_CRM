@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useCRM } from "../context/CRMContext";
 import { PlusIcon, SearchIcon } from "../components/Icons";
@@ -13,6 +13,23 @@ export default function AdvocatesPage() {
   const [drawerTab, setDrawerTab] = useState<"Profile" | "Cases" | "Activity">(
     "Profile"
   );
+  const detailPanelRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSelectAdvocate = (
+    id: string,
+    tab?: "Profile" | "Cases" | "Activity"
+  ) => {
+    setSelectedAdvId(id);
+    if (tab) setDrawerTab(tab);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      requestAnimationFrame(() => {
+        detailPanelRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+  };
 
   const filteredAdvocates = useMemo(() => {
     const q = search.toLowerCase();
@@ -47,7 +64,7 @@ export default function AdvocatesPage() {
             ← Back to Dashboard
           </Link>
           <div className="mt-1 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#14243B] text-white text-lg">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#14243B] text-[#C5A065] border border-[#C5A065]/40 text-lg">
               👥
             </div>
             <div>
@@ -63,7 +80,7 @@ export default function AdvocatesPage() {
 
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#C5A065] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#b38e54]"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#CB8F1F] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#B47B14] transition"
         >
           <PlusIcon className="w-4 h-4" />
           <span>Add Member</span>
@@ -151,7 +168,7 @@ export default function AdvocatesPage() {
             return (
               <div
                 key={adv.id}
-                onClick={() => setSelectedAdvId(adv.id)}
+                onClick={() => handleSelectAdvocate(adv.id)}
                 className={`cursor-pointer rounded-2xl border border-l-4 border-l-[#C5A065] bg-white p-4 shadow-xs transition ${
                   isSelected
                     ? "border-[#C5A065] ring-1 ring-[#C5A065]/30"
@@ -193,10 +210,9 @@ export default function AdvocatesPage() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedAdvId(adv.id);
-                      setDrawerTab("Profile");
+                      handleSelectAdvocate(adv.id, "Profile");
                     }}
-                    className="flex-1 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="flex-1 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#C5A065] hover:bg-[#C5A065]/10 hover:text-[#14243B] transition"
                   >
                     👁️ View
                   </button>
@@ -204,10 +220,9 @@ export default function AdvocatesPage() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedAdvId(adv.id);
-                      setDrawerTab("Cases");
+                      handleSelectAdvocate(adv.id, "Cases");
                     }}
-                    className="flex-1 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="flex-1 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#C5A065] hover:bg-[#C5A065]/10 hover:text-[#14243B] transition"
                   >
                     ⚖️ Cases ({advCasesCount})
                   </button>
@@ -219,7 +234,10 @@ export default function AdvocatesPage() {
 
         {/* Right: Member Detail Panel */}
         {selectedAdv && (
-          <div className="lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs h-fit sticky top-20">
+          <div
+            ref={detailPanelRef}
+            className="lg:col-span-4 scroll-mt-20 rounded-2xl border border-slate-200 border-t-4 border-t-[#C5A065] bg-white p-5 shadow-xs h-fit lg:sticky lg:top-20"
+          >
             <div className="flex items-center gap-4">
               <img
                 src={`/images/${selectedAdv.id}.jpg`}

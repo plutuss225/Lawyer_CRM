@@ -39,12 +39,12 @@ function formatINR(amount: number) {
 
 const caseOverviewConfig = {
   active: { label: "Active", color: "#4B83E5" },
-  closed: { label: "Closed", color: "#D4AD6A" },
+  closed: { label: "Closed", color: "#CA8E1F" },
 } satisfies ChartConfig;
 
 const caseStatusConfig = {
   active: { label: "Active", color: "#3B82F6" },
-  closed: { label: "Closed", color: "#D4AD6A" },
+  closed: { label: "Closed", color: "#CA8E1F" },
   onHold: { label: "On Hold", color: "#1D4ED8" },
 } satisfies ChartConfig;
 
@@ -90,17 +90,17 @@ export default function DashboardPage() {
     <>
       {/* Modern Hero Banner with Background Illustration */}
       <div
-        className="animate-reveal relative overflow-hidden rounded-2xl p-4 sm:p-8 text-white shadow-md"
+        className="animate-reveal relative overflow-hidden rounded-2xl p-5 sm:p-8 text-white shadow-md"
         style={{
           backgroundImage:
-            "linear-gradient(to right, rgba(20,36,59,0.96) 40%, rgba(20,36,59,0.75) 75%, rgba(20,36,59,0.35) 100%), url('/images/dashboard-hero.jpg')",
+            "linear-gradient(105deg, rgba(10,37,58,0.97) 35%, rgba(14,74,102,0.88) 58%, rgba(14,74,102,0.2) 78%, rgba(14,74,102,0) 100%), url('/images/dashboard-banner.jpg')",
           backgroundSize: "cover",
           backgroundPosition: "center right",
         }}
       >
         <div className="relative z-10 max-w-2xl space-y-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AD6A]/20 px-3 py-1 text-xs font-semibold text-[#D4AD6A]">
-            ⚖️ LegalDesk Practice Suite
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3.5 py-1 text-xs font-semibold text-amber-300 backdrop-blur-xs">
+            ★ LegalDesk Practice Suite
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
             Welcome back, Adv. Rajesh Kumar
@@ -119,13 +119,13 @@ export default function DashboardPage() {
           <div className="flex flex-wrap gap-3 pt-1">
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="rounded-xl bg-[#C5A065] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#b38e54] transition"
+              className="rounded-full bg-[#CA8E1F] px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#B47B14] transition"
             >
               + Add Client &amp; Case
             </button>
             <Link
               href="/hearings"
-              className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs hover:bg-white/20 transition"
+              className="rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white backdrop-blur-xs hover:bg-white/20 transition"
             >
               View Hearing Calendar →
             </Link>
@@ -135,7 +135,10 @@ export default function DashboardPage() {
 
       {/* 4 KPI Cards */}
       <div className="animate-reveal-delay-1 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60">
+        <Link
+          href="/clients"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60"
+        >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Total Clients</p>
             <div className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#14243B] transition-transform duration-200 group-hover:scale-110">
@@ -150,8 +153,11 @@ export default function DashboardPage() {
             ↑ 12%{" "}
             <span className="font-normal text-slate-400">vs last month</span>
           </p>
-        </div>
-        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50">
+        </Link>
+        <Link
+          href="/cases"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50"
+        >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Active Cases</p>
             <div className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#4B83E5] transition-transform duration-200 group-hover:scale-110">
@@ -166,8 +172,11 @@ export default function DashboardPage() {
             ↑ 8%{" "}
             <span className="font-normal text-slate-400">vs last month</span>
           </p>
-        </div>
-        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-400/50">
+        </Link>
+        <Link
+          href="/cases"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-400/50"
+        >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Closed Cases</p>
             <div className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-transform duration-200 group-hover:scale-110">
@@ -182,8 +191,11 @@ export default function DashboardPage() {
             ↑ 5%{" "}
             <span className="font-normal text-slate-400">vs last month</span>
           </p>
-        </div>
-        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60">
+        </Link>
+        <Link
+          href="/billing"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60"
+        >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">
               Outstanding Fees
@@ -199,7 +211,7 @@ export default function DashboardPage() {
           <p className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs font-semibold text-amber-600">
             ↑ 3% <span className="font-normal text-slate-400">pending</span>
           </p>
-        </div>
+        </Link>
       </div>
 
       {/* Middle Grid */}
@@ -368,7 +380,7 @@ export default function DashboardPage() {
               />
               <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={22}>
                 <Cell fill="#3B82F6" />
-                <Cell fill="#D4AD6A" />
+                <Cell fill="#CA8E1F" />
                 <Cell fill="#1D4ED8" />
               </Bar>
             </BarChart>
