@@ -191,10 +191,7 @@ export default function DashboardPage() {
             <span className="font-normal text-slate-400">vs last month</span>
           </p>
         </Link>
-        <Link
-          href="/billing"
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60"
-        >
+        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60">
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">
               Outstanding Fees
@@ -210,7 +207,7 @@ export default function DashboardPage() {
           <p className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs font-semibold text-amber-600">
             ↑ 3% <span className="font-normal text-slate-400">pending</span>
           </p>
-        </Link>
+        </div>
       </div>
 
       {/* Middle Grid */}
