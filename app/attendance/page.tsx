@@ -485,7 +485,7 @@ export default function AttendancePage() {
                 <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#FAF7F0] p-3 text-center">
                   <div>
                     <div className="text-[10px] font-medium text-slate-400">
-                      Check In
+                      Login
                     </div>
                     <div className="mt-0.5 text-xs font-bold text-[#14243B]">
                       {rec.checkIn}
@@ -493,7 +493,7 @@ export default function AttendancePage() {
                   </div>
                   <div>
                     <div className="text-[10px] font-medium text-slate-400">
-                      Check Out
+                      Logout
                     </div>
                     <div className="mt-0.5 text-xs font-bold text-[#14243B]">
                       {rec.checkOut}
@@ -536,8 +536,8 @@ export default function AttendancePage() {
             <tr>
               <th className="px-5 py-3.5">Employee</th>
               <th className="px-4 py-3.5">Department</th>
-              <th className="px-4 py-3.5">Check In</th>
-              <th className="px-4 py-3.5">Check Out</th>
+              <th className="px-4 py-3.5">Login</th>
+              <th className="px-4 py-3.5">Logout</th>
               <th className="px-4 py-3.5">Hours</th>
               <th className="px-4 py-3.5">Status</th>
               <th className="px-5 py-3.5 text-right">Details</th>
