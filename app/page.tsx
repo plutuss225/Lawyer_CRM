@@ -90,12 +90,11 @@ export default function DashboardPage() {
     <>
       {/* Modern Hero Banner with Background Illustration */}
       <div
-        className="animate-reveal relative overflow-hidden rounded-2xl p-5 sm:p-8 text-white shadow-md"
+        className="animate-reveal relative overflow-hidden rounded-2xl bg-[position:65%_25%] sm:bg-[position:right_25%] p-5 sm:p-8 text-white shadow-md"
         style={{
           backgroundImage:
             "linear-gradient(105deg, rgba(10,37,58,0.97) 35%, rgba(14,74,102,0.88) 58%, rgba(14,74,102,0.2) 78%, rgba(14,74,102,0) 100%), url('/images/dashboard-banner.jpg')",
           backgroundSize: "cover",
-          backgroundPosition: "center right",
         }}
       >
         <div className="relative z-10 max-w-2xl space-y-3">

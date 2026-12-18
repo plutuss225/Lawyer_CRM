@@ -28,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/cases", label: "Cases", icon: CasesIcon },
   { href: "/hearings", label: "Hearings & Calendar", icon: CalendarIcon },
   { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
+  { href: "/attendance", label: "Attendance", icon: CalendarIcon },
   { href: "/documents", label: "Documents", icon: DocumentsIcon },
   { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
 ];
