@@ -5,12 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Phone,
-  Scale,
-  Building2,
-  Landmark,
-  FileSignature,
-  Briefcase,
-  HeartHandshake,
   ChevronRight,
   ChevronLeft,
   MapPin,
@@ -26,6 +20,7 @@ import {
   Calendar,
   ClipboardCheck,
   User,
+  HeartHandshake,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -67,12 +62,13 @@ const SERVICES_ITEMS: Array<{
   { label: "Calling", icon: Phone, href: "/calling" },
   { label: "Client Visits", icon: MapPin, href: "/visits" },
   { label: "Real Estate Documents", icon: Home, href: "/real-estate-documents" },
-  { label: "Legal Agreement & Contracts", icon: FileCheck2 },
-  { label: "Society & Community Documents", icon: Users },
-  { label: "Notice & Public Documents", icon: Megaphone },
-  { label: "Court & Legal Proceeding", icon: Gavel },
-  { label: "Financial & Security Documents", icon: ShieldCheck },
-  { label: "Other", icon: FolderKanban },
+  { label: "Legal Agreement & Contracts", icon: FileCheck2, href: "/legal-agreements" },
+  { label: "Personal & Family Documents", icon: HeartHandshake, href: "/personal-family-documents" },
+  { label: "Society & Community Documents", icon: Users, href: "/society-documents" },
+  { label: "Notice & Public Documents", icon: Megaphone, href: "/notice-public-documents" },
+  { label: "Court & Legal Proceeding", icon: Gavel, href: "/court-legal-proceeding" },
+  { label: "Financial & Security Documents", icon: ShieldCheck, href: "/financial-security-documents" },
+  { label: "Other", icon: FolderKanban, href: "/other-documents" },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {

@@ -12,11 +12,25 @@ import {
   Clock,
   CheckCircle2,
   FileText,
+  Folder,
+  Eye,
+  Pencil,
+  MoreHorizontal,
+  Calendar,
 } from "lucide-react";
 import { useCRM } from "../context/CRMContext";
 import type { CaseRecord } from "../types/crm";
 
-type KpiFilter = "all" | "vip" | "pending_kyc" | "dues";
+type KpiFilter =
+  | "all"
+  | "vip"
+  | "pending_kyc"
+  | "dues"
+  | "hold_by_client"
+  | "in_progress"
+  | "canceled"
+  | "completed";
+type DateRangeFilter = "all" | "7d" | "30d" | "6m" | "custom";
 type SortOption = "name_asc" | "name_desc" | "dues_desc" | "active_desc";
 
 interface ClientProfile {
@@ -67,6 +81,10 @@ export default function ClientsPage() {
   const { cases, searchQuery, setIsAddModalOpen, setSelectedCase } = useCRM();
 
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
+  const [dateRange, setDateRange] = useState<DateRangeFilter>("all");
+  const [customStartDate, setCustomStartDate] = useState("2026-12-01");
+  const [customEndDate, setCustomEndDate] = useState("2026-12-19");
+  const [clientTab, setClientTab] = useState<"cases" | "documents">("cases");
   const [localSearch, setLocalSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("name_asc");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -244,13 +262,46 @@ export default function ClientsPage() {
     [clientProfiles]
   );
 
+  const rangeMultiplier =
+    dateRange === "7d" ? 0.4 : dateRange === "30d" ? 0.7 : dateRange === "6m" ? 0.9 : 1;
+
+  const statusStats = useMemo(() => {
+    const baseHoldByClient = clientProfiles.filter(
+      (c) => c.holdStatus === "Hold by Client"
+    ).length;
+    const baseInProgress = clientProfiles.filter(
+      (c) => !c.holdStatus && c.activeCount > 0
+    ).length;
+    const baseCanceled = 1;
+    const baseCompleted = clientProfiles.filter(
+      (c) => c.closedCount > 0
+    ).length;
+
+    return {
+      holdByClient: Math.max(
+        baseHoldByClient > 0 ? 1 : 0,
+        Math.round(baseHoldByClient * rangeMultiplier)
+      ),
+      inProgress: Math.max(1, Math.round(baseInProgress * rangeMultiplier)),
+      canceled: dateRange === "7d" ? 0 : baseCanceled,
+      completed: Math.max(1, Math.round(baseCompleted * rangeMultiplier)),
+    };
+  }, [clientProfiles, dateRange, rangeMultiplier]);
+
   const filteredClients = useMemo(() => {
     const q = (localSearch || searchQuery).trim().toLowerCase();
     const list = clientProfiles.filter((c) => {
+      if (clientTab === "cases" && c.docToBuild) return false;
+      if (clientTab === "documents" && !c.docToBuild) return false;
       if (kpiFilter === "vip" && !c.isVip) return false;
       if (kpiFilter === "pending_kyc" && c.kycStatus !== "Pending KYC")
         return false;
       if (kpiFilter === "dues" && c.dueAmount <= 0) return false;
+      if (kpiFilter === "hold_by_client" && c.holdStatus !== "Hold by Client")
+        return false;
+      if (kpiFilter === "in_progress" && (c.holdStatus || c.activeCount === 0))
+        return false;
+      if (kpiFilter === "completed" && c.closedCount === 0) return false;
 
       if (
         q &&
@@ -269,7 +320,7 @@ export default function ClientsPage() {
       if (sortBy === "dues_desc") return b.dueAmount - a.dueAmount;
       return b.activeCount - a.activeCount;
     });
-  }, [clientProfiles, kpiFilter, localSearch, searchQuery, sortBy]);
+  }, [clientProfiles, clientTab, kpiFilter, localSearch, searchQuery, sortBy]);
 
   const toggleVip = (e: React.MouseEvent, client: ClientProfile) => {
     e.stopPropagation();
@@ -381,8 +432,122 @@ export default function ClientsPage() {
         </button>
       </div>
 
+      {/* Second Row of Stats: Hold by Clients, In Progress, Canceled, Completed */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() =>
+            setKpiFilter((prev) =>
+              prev === "hold_by_client" ? "all" : "hold_by_client"
+            )
+          }
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+            kpiFilter === "hold_by_client"
+              ? "border-rose-400 ring-1 ring-rose-200"
+              : "border-slate-200"
+          }`}
+        >
+          <div className="text-xs font-medium text-slate-500">
+            Hold by Clients
+          </div>
+          <div className="mt-1 text-2xl font-bold text-[#14243B]">
+            {statusStats.holdByClient}
+          </div>
+          <div className="mt-1 text-xs font-medium text-rose-600">
+            Awaiting client response
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setKpiFilter((prev) =>
+              prev === "in_progress" ? "all" : "in_progress"
+            )
+          }
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+            kpiFilter === "in_progress"
+              ? "border-[#CA8E1F] ring-1 ring-[#CA8E1F]/30"
+              : "border-slate-200"
+          }`}
+        >
+          <div className="text-xs font-medium text-slate-500">In Progress</div>
+          <div className="mt-1 text-2xl font-bold text-[#14243B]">
+            {statusStats.inProgress}
+          </div>
+          <div className="mt-1 text-xs font-medium text-[#B47B14]">
+            Active matters &amp; drafts
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setKpiFilter((prev) => (prev === "canceled" ? "all" : "canceled"))
+          }
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+            kpiFilter === "canceled"
+              ? "border-slate-400 ring-1 ring-slate-200"
+              : "border-slate-200"
+          }`}
+        >
+          <div className="text-xs font-medium text-slate-500">Canceled</div>
+          <div className="mt-1 text-2xl font-bold text-[#14243B]">
+            {statusStats.canceled}
+          </div>
+          <div className="mt-1 text-xs font-medium text-slate-500">
+            Dropped / withdrawn
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setKpiFilter((prev) => (prev === "completed" ? "all" : "completed"))
+          }
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+            kpiFilter === "completed"
+              ? "border-emerald-400 ring-1 ring-emerald-200"
+              : "border-slate-200"
+          }`}
+        >
+          <div className="text-xs font-medium text-slate-500">Completed</div>
+          <div className="mt-1 text-2xl font-bold text-[#14243B]">
+            {statusStats.completed}
+          </div>
+          <div className="mt-1 text-xs font-medium text-emerald-600">
+            Closed &amp; delivered
+          </div>
+        </button>
+      </div>
+
       {/* Search, Sort & View Toggle Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-3 shadow-xs">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white/80 p-1">
+          <button
+            type="button"
+            onClick={() => setClientTab("cases")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              clientTab === "cases"
+                ? "bg-[#CA8E1F] text-white shadow-2xs"
+                : "text-slate-600 hover:text-[#14243B]"
+            }`}
+          >
+            Cases ({clientProfiles.filter((c) => !c.docToBuild).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setClientTab("documents")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              clientTab === "documents"
+                ? "bg-[#CA8E1F] text-white shadow-2xs"
+                : "text-slate-600 hover:text-[#14243B]"
+            }`}
+          >
+            Documents ({clientProfiles.filter((c) => !!c.docToBuild).length})
+          </button>
+        </div>
+
         <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -394,7 +559,40 @@ export default function ClientsPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative">
+            <select
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value as DateRangeFilter)}
+              className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none hover:bg-slate-50"
+            >
+              <option value="all">Date: All Time</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="6m">Last 6 Months</option>
+              <option value="custom">Custom Range</option>
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          </div>
+
+          {dateRange === "custom" && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#CA8E1F]"
+              />
+              <span className="text-xs text-slate-400">to</span>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#CA8E1F]"
+              />
+            </div>
+          )}
+
           <div className="relative">
             <select
               value={sortBy}
@@ -440,104 +638,165 @@ export default function ClientsPage() {
 
       {/* Clients Grid / List */}
       {viewMode === "grid" ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredClients.map((client) => (
-            <div
-              key={client.id}
-              onClick={() => {
-                if (client.docToBuild) {
-                  setSelectedDocClient(client);
-                } else {
-                  setSelectedCase(client.primaryCase);
-                }
-              }}
-              className="cursor-pointer rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-5 shadow-xs transition hover:border-amber-300 hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#14243B] text-sm font-bold text-amber-300">
-                    {getInitials(client.name)}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          {filteredClients.map((client) => {
+            const progress = client.docToBuild
+              ? 65
+              : Math.min(95, 45 + client.activeCount * 15);
+            const statusLabel =
+              client.holdStatus ||
+              client.buildStatus ||
+              (client.kycStatus === "Pending KYC" ? "Pending KYC" : "Active");
+            return (
+              <div
+                key={client.id}
+                onClick={() => {
+                  if (client.docToBuild) {
+                    setSelectedDocClient(client);
+                  } else {
+                    setSelectedCase(client.primaryCase);
+                  }
+                }}
+                className="cursor-pointer rounded-2xl border border-[#E8DFCE] bg-[#FAF7F0]/80 backdrop-blur-2xl p-5 shadow-xs transition hover:border-[#CA8E1F] hover:shadow-md"
+              >
+                {/* Top Row: Status Pill + Action Icons */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                        client.holdStatus === "Hold by Client"
+                          ? "bg-rose-100 text-rose-700"
+                          : client.holdStatus === "Hold"
+                          ? "bg-orange-100 text-orange-700"
+                          : "bg-amber-100/90 text-[#B47B14]"
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          client.holdStatus === "Hold by Client"
+                            ? "bg-rose-500"
+                            : client.holdStatus === "Hold"
+                            ? "bg-orange-500"
+                            : "bg-[#CA8E1F]"
+                        }`}
+                      />
+                      {statusLabel}
+                    </span>
+                    {client.docToBuild && (
+                      <span className="rounded-full bg-white/80 border border-[#E8DFCE] px-2.5 py-0.5 text-[11px] font-semibold text-[#B47B14]">
+                        {client.docToBuild}
+                      </span>
+                    )}
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-[#14243B]">
-                      {client.name}
-                    </h3>
-                    <p className="text-xs text-slate-500">{client.company}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => toggleVip(e, client)}
-                  className="rounded-lg p-1 hover:bg-slate-100"
-                  title={client.isVip ? "Remove VIP" : "Mark as VIP"}
-                >
-                  <Star
-                    className={`h-4 w-4 ${
-                      client.isVip
-                        ? "fill-amber-400 text-amber-400"
-                        : "text-slate-300"
-                    }`}
-                  />
-                </button>
-              </div>
 
-              <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
-                  {client.accountType}
-                </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                    client.kycStatus === "Verified"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-amber-50 text-amber-700"
-                  }`}
-                >
-                  {client.kycStatus}
-                </span>
-                {client.docToBuild && (
-                  <span className="rounded-full bg-[#FAF7F0] border border-[#D99B26]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#B47B14]">
-                    Build: {client.docToBuild}
-                  </span>
-                )}
-                {client.holdStatus && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      client.holdStatus === "Hold by Client"
-                        ? "bg-rose-50 text-rose-700"
-                        : "bg-orange-50 text-orange-700"
-                    }`}
-                  >
-                    {client.holdStatus}
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-4 grid grid-cols-3 border-t border-slate-100 pt-3.5 text-center">
-                <div>
-                  <div className="text-[11px] text-slate-400">Active</div>
-                  <div className="mt-0.5 text-sm font-bold text-[#14243B]">
-                    {client.activeCount}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-400">Closed</div>
-                  <div className="mt-0.5 text-sm font-bold text-emerald-600">
-                    {client.closedCount}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-400">Due</div>
                   <div
-                    className={`mt-0.5 text-sm font-bold ${
-                      client.dueAmount > 0 ? "text-rose-600" : "text-slate-400"
-                    }`}
+                    className="flex items-center gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    {formatINR(client.dueAmount)}
+                    <button
+                      type="button"
+                      onClick={(e) => toggleVip(e, client)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 hover:border-[#CA8E1F]"
+                      title={client.isVip ? "Remove VIP" : "Mark as VIP"}
+                    >
+                      <Star
+                        className={`h-3.5 w-3.5 ${
+                          client.isVip
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-slate-400"
+                        }`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (client.docToBuild) {
+                          setSelectedDocClient(client);
+                        } else {
+                          setSelectedCase(client.primaryCase);
+                        }
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 hover:border-[#CA8E1F] hover:text-[#14243B]"
+                      title="View"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 hover:border-[#CA8E1F] hover:text-[#14243B]"
+                      title="Edit"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 hover:border-[#CA8E1F] hover:text-[#14243B]"
+                      title="More"
+                    >
+                      <MoreHorizontal className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Main Content Row */}
+                <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
+                  {/* Avatar + Client Info */}
+                  <div className="flex flex-1 items-center gap-4 min-w-0">
+                    <img
+                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(
+                        client.name
+                      )}&background=14243B&color=FAF7F0&bold=true&size=128`}
+                      alt={client.name}
+                      className="h-16 w-16 shrink-0 rounded-2xl border border-[#E8DFCE] object-cover shadow-2xs"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="truncate text-base font-bold text-[#14243B]">
+                        {client.name}
+                      </h3>
+                      <p className="mt-0.5 truncate text-xs text-slate-600">
+                        {client.company}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
+                        {client.accountType} • Due: {formatINR(client.dueAmount)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Right: Next Hearing / Est. + Progress Bar */}
+                  <div className="sm:w-56 sm:border-l sm:border-[#E8DFCE] sm:pl-4 space-y-2.5">
+                    <div>
+                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                        <Calendar className="h-3 w-3 text-[#B47B14]" />
+                        <span>
+                          {client.docToBuild ? "Est. Completion" : "Next Hearing"}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-xs font-bold text-blue-700">
+                        {client.estimatedDuration ?? "Dec 20, 2026 • 11:30 AM"}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-500">
+                        <span>
+                          {client.docToBuild ? "Doc Progress" : "Case Progress"}
+                        </span>
+                        <span className="font-bold text-[#14243B]">
+                          {progress}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#B47B14] to-[#D99B26]"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl shadow-xs">

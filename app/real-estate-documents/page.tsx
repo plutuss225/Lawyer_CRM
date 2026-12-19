@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import DocumentClientDetailDialog, { DocBuildStage } from "../components/DocumentClientDetailDialog";
 import {
   Search,
   Folder,
@@ -19,6 +20,7 @@ import {
   Home,
   Users,
   Calendar,
+  X,
 } from "lucide-react";
 
 type BuildStage =
@@ -205,6 +207,9 @@ export default function RealEstateDocumentsPage() {
   const [clientSearch, setClientSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [activeStage, setActiveStage] = useState<BuildStage | "All">("All");
+  const [clients, setClients] = useState<ClientDocCard[]>(CLIENTS_DATA);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const selectedClient = useMemo(() => clients.find((cl) => cl.id === selectedClientId) ?? null, [clients, selectedClientId]);
 
   const filteredCategories = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
@@ -213,7 +218,7 @@ export default function RealEstateDocumentsPage() {
 
   const filteredClients = useMemo(() => {
     const q = clientSearch.trim().toLowerCase();
-    return CLIENTS_DATA.filter((c) => {
+    return clients.filter((c) => {
       const matchesStage = activeStage === "All" || c.stage === activeStage;
       const matchesCat =
         selectedCategory === "All" || c.docCategory === selectedCategory;
@@ -314,6 +319,21 @@ export default function RealEstateDocumentsPage() {
           </div>
 
           <div className="max-h-[460px] space-y-0.5 overflow-y-auto pr-1">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("All")}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-bold transition ${
+                selectedCategory === "All"
+                  ? "bg-[#CA8E1F]/15 text-[#B47B14]"
+                  : "text-slate-700 hover:bg-white/80"
+              }`}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Folder className="h-3.5 w-3.5 shrink-0 text-[#CA8E1F]" />
+                <span className="truncate">ALL DOCUMENTS</span>
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            </button>
             {filteredCategories.map((cat) => {
               const isSelected = selectedCategory === cat;
               return (
@@ -355,6 +375,12 @@ export default function RealEstateDocumentsPage() {
             {STAGE_TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeStage === tab.label;
+              const actualCount = clients.filter(
+                (c) =>
+                  c.stage === tab.label &&
+                  (selectedCategory === "All" ||
+                    c.docCategory === selectedCategory)
+              ).length;
               return (
                 <button
                   key={tab.label}
@@ -364,7 +390,7 @@ export default function RealEstateDocumentsPage() {
                   }
                   className={`relative flex flex-col items-center rounded-t-2xl px-3.5 py-2.5 text-xs font-semibold transition ${
                     isActive
-                      ? "bg-white/90 text-[#14243B] shadow-2xs"
+                      ? "bg-gradient-to-b from-[#E6B85C]/60 via-[#F5E0B5]/70 to-white/95 text-[#14243B] shadow-2xs"
                       : "text-slate-600 hover:bg-white/40 hover:text-[#14243B]"
                   }`}
                 >
@@ -375,7 +401,7 @@ export default function RealEstateDocumentsPage() {
                       }`}
                     />
                     <span>
-                      {tab.label} ({tab.count})
+                      {tab.label} ({actualCount})
                     </span>
                   </span>
                   {isActive && (
@@ -456,8 +482,7 @@ export default function RealEstateDocumentsPage() {
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 pt-3">
                     <div className="text-[11px] font-medium text-slate-500">
                       <span className="font-bold text-[#14243B]">
-                        {client.docCount} Document
-                        {client.docCount > 1 ? "s" : ""}
+                        {client.docCategory}
                       </span>{" "}
                       | Created: {client.createdAt}
                     </div>
@@ -465,6 +490,7 @@ export default function RealEstateDocumentsPage() {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        onClick={() => setSelectedClientId(client.id)}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[#CA8E1F]"
                       >
                         <Eye className="h-3 w-3 text-[#B47B14]" />
@@ -498,6 +524,14 @@ export default function RealEstateDocumentsPage() {
           </div>
         </div>
       </div>
+
+      {/* Client Details Dialog */}
+      <DocumentClientDetailDialog
+        client={selectedClient}
+        onClose={() => setSelectedClientId(null)}
+        onAdvanceStage={(id, nextStage) => setClients((prev) => prev.map((cl) => (cl.id === id ? { ...cl, stage: nextStage as BuildStage } : cl)))}
+      />
     </div>
   );
 }
+
