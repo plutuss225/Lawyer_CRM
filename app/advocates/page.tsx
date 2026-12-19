@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useCRM } from "../context/CRMContext";
-import { PlusIcon, SearchIcon } from "../components/Icons";
+import { CloseIcon, PlusIcon, SearchIcon } from "../components/Icons";
 
 type DepartmentName =
   | "Conveyancing Team"
@@ -20,7 +20,30 @@ interface TeamMember {
   phone: string;
   email: string;
   specialization: string;
+  avatarUrl?: string;
   linkedAdvocateId?: string;
+}
+
+const MALE_NAMES = new Set([
+  "Sagar Pujari",
+  "Vikas Dandge",
+  "Prashant Gosavi",
+  "Pawan Deshmukh",
+  "Vishal Pawar",
+  "Yogesh Gaikwad",
+  "Nitin Wable",
+  "Sagar Sir",
+  "Vaibhav Wable",
+  "Vrushabh Gaikwad",
+  "Pranav Navale",
+]);
+
+function getStaffAvatar(name: string, index: number): string {
+  if (name === "Manju Shamdasani") return "/images/manju-shamdasani.jpg";
+  if (MALE_NAMES.has(name)) {
+    return index % 2 === 0 ? "/images/adv-1.jpg" : "/images/adv-3.jpg";
+  }
+  return index % 2 === 0 ? "/images/adv-2.jpg" : "/images/adv-4.jpg";
 }
 
 const DEPARTMENT_MEMBERS: TeamMember[] = [
@@ -46,6 +69,7 @@ const DEPARTMENT_MEMBERS: TeamMember[] = [
     phone: `+91 98230 10${String(i + 10).padStart(2, "0")}`,
     email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
     specialization: "Conveyancing & Property Documentation",
+    avatarUrl: getStaffAvatar(name, i),
   })),
 
   // Registration Team (6)
@@ -64,6 +88,7 @@ const DEPARTMENT_MEMBERS: TeamMember[] = [
     phone: `+91 98231 20${String(i + 10).padStart(2, "0")}`,
     email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
     specialization: "Sub-Registrar & Stamp Duty",
+    avatarUrl: getStaffAvatar(name, i),
   })),
 
   // Court Team (6)
@@ -82,6 +107,7 @@ const DEPARTMENT_MEMBERS: TeamMember[] = [
     phone: `+91 98232 30${String(i + 10).padStart(2, "0")}`,
     email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
     specialization: "Civil & Criminal Litigation",
+    avatarUrl: getStaffAvatar(name, i),
   })),
 
   // Intern (4)
@@ -94,6 +120,7 @@ const DEPARTMENT_MEMBERS: TeamMember[] = [
       phone: `+91 98233 40${String(i + 10).padStart(2, "0")}`,
       email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
       specialization: "Legal Research & Drafting",
+      avatarUrl: getStaffAvatar(name, i),
     })
   ),
 
@@ -106,6 +133,7 @@ const DEPARTMENT_MEMBERS: TeamMember[] = [
     phone: "+91 98234 50101",
     email: "shilpa.khedkar@legaldesk.in",
     specialization: "Billing, Accounts & Office Administration",
+    avatarUrl: getStaffAvatar("Shilpa Khedkar", 0),
   },
 ];
 
@@ -135,25 +163,18 @@ export default function AdvocatesPage() {
   const [selectedMemberId, setSelectedMemberId] = useState(
     DEPARTMENT_MEMBERS[0].id
   );
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"Profile" | "Cases" | "Activity">(
     "Profile"
   );
-  const detailPanelRef = useRef<HTMLDivElement | null>(null);
 
   const handleSelectMember = (
     id: string,
     tab?: "Profile" | "Cases" | "Activity"
   ) => {
     setSelectedMemberId(id);
-    if (tab) setDrawerTab(tab);
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      requestAnimationFrame(() => {
-        detailPanelRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      });
-    }
+    setDrawerTab(tab ?? "Profile");
+    setIsDetailModalOpen(true);
   };
 
   const filteredMembers = useMemo(() => {
@@ -286,12 +307,10 @@ export default function AdvocatesPage() {
         </div>
       </div>
 
-      {/* Main Grid + Right Detail Drawer */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Employee Cards */}
-        <div className="lg:col-span-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {filteredMembers.map((member) => {
-            const isSelected = member.id === selectedMember?.id;
+      {/* Employee Cards Grid */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {filteredMembers.map((member) => {
+          const isSelected = isDetailModalOpen && member.id === selectedMember?.id;
             return (
               <div
                 key={member.id}
@@ -303,9 +322,23 @@ export default function AdvocatesPage() {
                 }`}
               >
                 <div className="flex items-start justify-between">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-xs font-bold text-white">
-                    {getInitials(member.name)}
-                  </div>
+                  {member.avatarUrl ? (
+                    <div className="h-13 w-13 shrink-0 overflow-hidden rounded-full border-2 border-[#D99B26]/70 bg-white shadow-xs">
+                      <img
+                        src={member.avatarUrl}
+                        alt={member.name}
+                        className={`h-full w-full object-cover object-top ${
+                          member.avatarUrl.includes("manju-shamdasani")
+                            ? "scale-125"
+                            : ""
+                        }`}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-13 w-13 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-xs font-bold text-white">
+                      {getInitials(member.name)}
+                    </div>
+                  )}
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                     Active
                   </span>
@@ -354,84 +387,115 @@ export default function AdvocatesPage() {
           })}
         </div>
 
-        {/* Right: Member Detail Panel */}
-        {selectedMember && (
+        {/* Member Detail Modal Popup */}
+        {isDetailModalOpen && selectedMember && (
           <div
-            ref={detailPanelRef}
-            className="lg:col-span-4 scroll-mt-20 rounded-2xl border border-slate-200 border-t-4 border-t-[#C5A065] bg-white/85 backdrop-blur-md p-5 shadow-xs h-fit lg:sticky lg:top-20"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-transparent backdrop-blur-[2px] p-4"
+            onClick={() => setIsDetailModalOpen(false)}
           >
-            <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-base font-bold text-white">
-                {getInitials(selectedMember.name)}
-              </div>
-              <div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                  {selectedMember.department}
-                </span>
-                <h3 className="mt-1 text-lg font-bold text-[#14243B]">
-                  {selectedMember.name}
-                </h3>
-                <p className="text-xs text-slate-500">{selectedMember.role}</p>
-              </div>
-            </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 border-t-4 border-t-[#C5A065] bg-[#FAF7F0]/95 backdrop-blur-2xl p-6 shadow-2xl animate-reveal"
+            >
+              <button
+                type="button"
+                onClick={() => setIsDetailModalOpen(false)}
+                aria-label="Close member details"
+                className="absolute right-4 top-4 rounded-xl border border-slate-200 bg-white/80 p-1.5 text-slate-500 transition hover:bg-white hover:text-[#14243B]"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
 
-            {/* Tabs */}
-            <div className="mt-5 flex gap-5 border-b border-slate-200 text-xs font-semibold">
-              {(["Profile", "Cases", "Activity"] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setDrawerTab(t)}
-                  className={`pb-2.5 border-b-2 transition ${
-                    drawerTab === t
-                      ? "border-[#C5A065] text-[#14243B]"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-
-            {drawerTab === "Profile" && (
-              <div className="mt-4 space-y-3 text-xs">
-                <div className="space-y-2 text-slate-700">
-                  <p>📞 {selectedMember.phone}</p>
-                  <p>✉️ {selectedMember.email}</p>
-                  <p>🏢 {selectedMember.department}</p>
-                  <p>⚖️ {selectedMember.specialization}</p>
+              <div className="flex items-center gap-4 pr-8">
+                {selectedMember.avatarUrl ? (
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#D99B26]/70 bg-white shadow-xs">
+                    <img
+                      src={selectedMember.avatarUrl}
+                      alt={selectedMember.name}
+                      className={`h-full w-full object-cover object-top ${
+                        selectedMember.avatarUrl.includes("manju-shamdasani")
+                          ? "scale-125"
+                          : ""
+                      }`}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-base font-bold text-white">
+                    {getInitials(selectedMember.name)}
+                  </div>
+                )}
+                <div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    {selectedMember.department}
+                  </span>
+                  <h3 className="mt-1 text-lg font-bold text-[#14243B]">
+                    {selectedMember.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">{selectedMember.role}</p>
                 </div>
               </div>
-            )}
 
-            {drawerTab === "Cases" && (
-              <div className="mt-4 space-y-2">
-                {selectedMemberCases.map((c) => (
+              {/* Tabs */}
+              <div className="mt-5 flex gap-5 border-b border-slate-200 text-xs font-semibold">
+                {(["Profile", "Cases", "Activity"] as const).map((t) => (
                   <button
-                    key={c.id}
+                    key={t}
                     type="button"
-                    onClick={() => setSelectedCase(c)}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-left hover:border-[#CA8E1F]"
+                    onClick={() => setDrawerTab(t)}
+                    className={`pb-2.5 border-b-2 transition ${
+                      drawerTab === t
+                        ? "border-[#C5A065] text-[#14243B]"
+                        : "border-transparent text-slate-500 hover:text-slate-800"
+                    }`}
                   >
-                    <div className="text-xs font-bold text-[#14243B]">
-                      {c.title}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {c.caseNumber} • {c.currentStatus}
-                    </div>
+                    {t}
                   </button>
                 ))}
               </div>
-            )}
 
-            {drawerTab === "Activity" && (
-              <div className="mt-4 text-xs text-slate-500">
-                Active in {selectedMember.department}. Assigned to ongoing
-                client matters and documentation.
-              </div>
-            )}
+              {drawerTab === "Profile" && (
+                <div className="mt-4 space-y-3 text-xs">
+                  <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-slate-700">
+                    <p>📞 {selectedMember.phone}</p>
+                    <p>✉️ {selectedMember.email}</p>
+                    <p>🏢 {selectedMember.department}</p>
+                    <p>⚖️ {selectedMember.specialization}</p>
+                  </div>
+                </div>
+              )}
+
+              {drawerTab === "Cases" && (
+                <div className="mt-4 space-y-2">
+                  {selectedMemberCases.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setIsDetailModalOpen(false);
+                        setSelectedCase(c);
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-white/80 p-3 text-left transition hover:border-[#CA8E1F]"
+                    >
+                      <div className="text-xs font-bold text-[#14243B]">
+                        {c.title}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {c.caseNumber} • {c.currentStatus}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {drawerTab === "Activity" && (
+                <div className="mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-xs text-slate-600">
+                  Active in {selectedMember.department}. Assigned to ongoing
+                  client matters and documentation.
+                </div>
+              )}
+            </div>
           </div>
         )}
-      </div>
     </div>
   );
 }

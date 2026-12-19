@@ -14,6 +14,7 @@ import {
   ChevronRight,
   ChevronLeft,
   MapPin,
+  CheckCircle2,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { href: "/hearings", label: "Hearings & Calendar", icon: CalendarIcon },
   { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
+  { href: "/approvals", label: "Approvals", icon: CheckCircle2 },
   { href: "/documents", label: "Documents", icon: DocumentsIcon },
   { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
 ];

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Phone,
   Hourglass,
@@ -22,9 +23,34 @@ import {
   Check,
   X,
   Plus,
+  ListFilter,
+  PhoneOff,
 } from "lucide-react";
 
-type CallStatus = "Completed" | "Pending" | "Dialed" | "Callback";
+type CallStatus =
+  | "Completed"
+  | "Pending"
+  | "Incoming Call"
+  | "Call Back"
+  | "Not Reachable"
+  | "Busy"
+  | "Switch Off"
+  | "Not Interested"
+  | "Wrong Number"
+  | "Dialed"
+  | "Callback";
+
+const SET_STATUS_OPTIONS: CallStatus[] = [
+  "Completed",
+  "Pending",
+  "Incoming Call",
+  "Call Back",
+  "Not Reachable",
+  "Busy",
+  "Switch Off",
+  "Not Interested",
+  "Wrong Number",
+];
 type DateRangeOption = "Last 7 Days" | "Today" | "Last 30 Days" | "All Time";
 type RightTab = "details" | "visit" | "documents";
 type KpiFilter = "all" | "pending" | "completed" | "dialed" | "callback";
@@ -334,6 +360,13 @@ const INITIAL_LEADS: CallLead[] = [
 const STATUS_STYLES: Record<CallStatus, string> = {
   Completed: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
   Pending: "bg-amber-50 text-amber-700 border-amber-200/80",
+  "Incoming Call": "bg-sky-50 text-sky-700 border-sky-200/80",
+  "Call Back": "bg-violet-50 text-violet-700 border-violet-200/80",
+  "Not Reachable": "bg-orange-50 text-orange-700 border-orange-200/80",
+  Busy: "bg-yellow-50 text-yellow-700 border-yellow-200/80",
+  "Switch Off": "bg-slate-100 text-slate-700 border-slate-300/80",
+  "Not Interested": "bg-rose-50 text-rose-700 border-rose-200/80",
+  "Wrong Number": "bg-red-50 text-red-700 border-red-200/80",
   Dialed: "bg-sky-50 text-sky-700 border-sky-200/80",
   Callback: "bg-violet-50 text-violet-700 border-violet-200/80",
 };
@@ -406,8 +439,12 @@ export default function CallingPage() {
     const totalLeads = leads.length;
     const pending = leads.filter((l) => l.status === "Pending").length;
     const completed = leads.filter((l) => l.status === "Completed").length;
-    const dialed = leads.filter((l) => l.status === "Dialed").length;
-    const callback = leads.filter((l) => l.status === "Callback").length;
+    const dialed = leads.filter(
+      (l) => l.status === "Dialed" || l.status === "Incoming Call"
+    ).length;
+    const callback = leads.filter(
+      (l) => l.status === "Callback" || l.status === "Call Back"
+    ).length;
     const totalCalling = leads.reduce((sum, l) => sum + l.callCount, 0);
 
     return {
@@ -425,8 +462,18 @@ export default function CallingPage() {
     return leads.filter((lead) => {
       if (kpiFilter === "pending" && lead.status !== "Pending") return false;
       if (kpiFilter === "completed" && lead.status !== "Completed") return false;
-      if (kpiFilter === "dialed" && lead.status !== "Dialed") return false;
-      if (kpiFilter === "callback" && lead.status !== "Callback") return false;
+      if (
+        kpiFilter === "dialed" &&
+        lead.status !== "Dialed" &&
+        lead.status !== "Incoming Call"
+      )
+        return false;
+      if (
+        kpiFilter === "callback" &&
+        lead.status !== "Callback" &&
+        lead.status !== "Call Back"
+      )
+        return false;
 
       if (statusFilter !== "All Leads" && lead.status !== statusFilter) {
         return false;
@@ -560,6 +607,7 @@ export default function CallingPage() {
     label: string;
     value: number;
     trend: string;
+    trendDown?: boolean;
     icon: React.ComponentType<{ className?: string }>;
     iconBg: string;
     iconColor: string;
@@ -567,8 +615,8 @@ export default function CallingPage() {
   }> = [
       {
         key: "all",
-        label: "Call Leads",
-        value: stats.totalLeads,
+        label: "Call Made",
+        value: stats.totalCalling,
         trend: "12%",
         icon: Phone,
         iconBg: "bg-sky-100/80",
@@ -586,18 +634,18 @@ export default function CallingPage() {
         waveColor: "from-amber-100/70 to-transparent",
       },
       {
-        key: "all",
-        label: "Total Calling",
-        value: stats.totalCalling,
-        trend: "14%",
-        icon: PhoneCall,
+        key: "callback",
+        label: "Total Follow-up",
+        value: stats.callback,
+        trend: "5%",
+        icon: RefreshCw,
         iconBg: "bg-violet-100/80",
         iconColor: "text-violet-600",
         waveColor: "from-violet-100/60 to-transparent",
       },
       {
         key: "completed",
-        label: "Completed",
+        label: "Connected",
         value: stats.completed,
         trend: "10%",
         icon: CheckCircle2,
@@ -607,23 +655,29 @@ export default function CallingPage() {
       },
       {
         key: "dialed",
-        label: "Dialled",
+        label: "Docket",
         value: stats.dialed,
-        trend: "11%",
-        icon: Grid3X3,
+        trend: "6%",
+        icon: Calendar,
         iconBg: "bg-blue-100/80",
         iconColor: "text-blue-600",
         waveColor: "from-blue-100/60 to-transparent",
       },
       {
-        key: "callback",
-        label: "Callback",
-        value: stats.callback,
-        trend: "6%",
-        icon: RefreshCw,
-        iconBg: "bg-purple-100/80",
-        iconColor: "text-purple-600",
-        waveColor: "from-purple-100/60 to-transparent",
+        key: "all",
+        label: "Missed Calls",
+        value: leads.filter(
+          (l) =>
+            l.status === "Not Reachable" ||
+            l.status === "Busy" ||
+            l.status === "Switch Off"
+        ).length,
+        trend: "2%",
+        trendDown: true,
+        icon: PhoneOff,
+        iconBg: "bg-rose-100/80",
+        iconColor: "text-rose-600",
+        waveColor: "from-rose-100/60 to-transparent",
       },
     ];
 
@@ -665,27 +719,31 @@ export default function CallingPage() {
       )}
 
       {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#14243B]">Calling</h1>
-          <p className="text-sm text-slate-500">
-            Manage your call leads, track progress and schedule follow-ups.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100/90 border border-[#D99B26]/30 text-[#B47B14] shadow-xs">
+            <Phone className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-[#14243B]">Calling</h1>
+            <p className="text-sm text-slate-500">
+              Manage your call leads, track progress and increase follow-ups.
+            </p>
+          </div>
         </div>
 
-        <div className="relative">
-          <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B47B14]" />
-          <select
-            value={dateRange}
-            onChange={(e) => setDateRange(e.target.value as DateRangeOption)}
-            className="appearance-none rounded-xl border border-slate-200 bg-white/75 backdrop-blur-2xl py-2 pl-9 pr-9 text-xs font-semibold text-[#14243B] shadow-xs outline-none transition hover:border-[#B89B72] focus:border-[#B47B14]"
-          >
-            <option value="Last 7 Days">Last 7 Days</option>
-            <option value="Today">Today</option>
-            <option value="Last 30 Days">Last 30 Days</option>
-            <option value="All Time">All Time</option>
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+        <div className="relative min-w-[240px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search clients, phone, or case..."
+            className="w-full rounded-xl border border-slate-200 bg-white/75 backdrop-blur-2xl py-2 pl-9 pr-3 text-xs text-slate-700 shadow-xs outline-none focus:border-[#B47B14] focus:bg-white"
+          />
         </div>
       </div>
 
@@ -727,8 +785,12 @@ export default function CallingPage() {
                     <span className="text-xl font-bold text-[#14243B]">
                       {card.value}
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-600">
-                      ↑ {card.trend}
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        card.trendDown ? "text-rose-600" : "text-emerald-600"
+                      }`}
+                    >
+                      {card.trendDown ? "↓" : "↑"} {card.trend}
                     </span>
                   </div>
                 </div>
@@ -745,7 +807,7 @@ export default function CallingPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-5 py-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-[#B47B14] border border-amber-200/60">
-                <Phone className="h-4 w-4" />
+                <ListFilter className="h-4 w-4" />
               </div>
               <h2 className="text-base font-bold text-[#14243B]">Call List</h2>
             </div>
@@ -760,27 +822,31 @@ export default function CallingPage() {
                   }}
                   className="appearance-none rounded-xl border border-slate-200 bg-white/80 py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none focus:border-[#B47B14]"
                 >
-                  <option value="All Leads">All Leads</option>
-                  <option value="Completed">Completed</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Dialed">Dialed</option>
-                  <option value="Callback">Callback</option>
+                  <option value="All Leads">All Status</option>
+                  {SET_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               </div>
 
-              <div className="relative min-w-[200px]">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="Search by name or mobile..."
-                  className="w-full rounded-xl border border-slate-200 bg-white/80 py-1.5 pl-8 pr-3 text-xs text-slate-700 outline-none focus:border-[#B47B14] focus:bg-white"
-                />
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#B47B14]" />
+                <select
+                  value={dateRange}
+                  onChange={(e) =>
+                    setDateRange(e.target.value as DateRangeOption)
+                  }
+                  className="appearance-none rounded-xl border border-slate-200 bg-white/80 py-1.5 pl-8 pr-8 text-xs font-medium text-slate-700 outline-none focus:border-[#B47B14]"
+                >
+                  <option value="Last 30 Days">Last 30 Days</option>
+                  <option value="Last 7 Days">Last 7 Days</option>
+                  <option value="Today">Today</option>
+                  <option value="All Time">All Time</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               </div>
             </div>
           </div>
@@ -790,15 +856,18 @@ export default function CallingPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="py-3 pl-5 pr-3">Lead Name</th>
-                  <th className="py-3 pl-3 pr-5 text-right sm:text-left">Mobile</th>
+                  <th className="py-3 pl-5 pr-3">Client Name</th>
+                  <th className="px-3 py-3">Phone</th>
+                  <th className="px-3 py-3">Call Date &amp; Time</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="py-3 pl-3 pr-5">Next Follow-Up</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/70 text-sm">
                 {paginatedLeads.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={2}
+                      colSpan={5}
                       className="px-5 py-10 text-center text-sm text-slate-500"
                     >
                       No call leads match your current filter.
@@ -806,17 +875,17 @@ export default function CallingPage() {
                   </tr>
                 ) : (
                   paginatedLeads.map((lead, idx) => {
-                    const isSelected = isLeadModalOpen && lead.id === selectedLead.id;
+                    const isSelected =
+                      isLeadModalOpen && lead.id === selectedLead.id;
                     const avatarTone = AVATAR_TONES[idx % AVATAR_TONES.length];
 
                     return (
                       <tr
                         key={lead.id}
                         onClick={() => openLeadModal(lead.id, "details")}
-                        className={`cursor-pointer transition ${isSelected
-                          ? "bg-amber-50/75"
-                          : "hover:bg-white/80"
-                          }`}
+                        className={`cursor-pointer transition ${
+                          isSelected ? "bg-amber-50/75" : "hover:bg-white/80"
+                        }`}
                       >
                         <td className="py-3 pl-5 pr-3">
                           <div className="flex items-center gap-2.5">
@@ -831,8 +900,33 @@ export default function CallingPage() {
                           </div>
                         </td>
 
-                        <td className="py-3 pl-3 pr-5 text-right sm:text-left text-xs font-medium text-slate-600 whitespace-nowrap">
-                          {lead.mobile}
+                        <td className="px-3 py-3 text-xs font-medium text-slate-600 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Phone className="h-3.5 w-3.5 text-slate-400" />
+                            {lead.mobile}
+                          </span>
+                        </td>
+
+                        <td className="px-3 py-3 text-xs text-slate-600 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                            {lead.lastCalled}
+                          </span>
+                        </td>
+
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLES[lead.status]}`}
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                            {lead.status}
+                          </span>
+                        </td>
+
+                        <td className="py-3 pl-3 pr-5 text-xs font-medium text-slate-600 whitespace-nowrap">
+                          {lead.nextActionSub
+                            ? lead.nextActionSub.replace(/[()]/g, "")
+                            : lead.nextAction}
                         </td>
                       </tr>
                     );
@@ -895,15 +989,17 @@ export default function CallingPage() {
       </div>
 
       {/* Lead Detail & Actions Modal Popup */}
-      {isLeadModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-          onClick={() => setIsLeadModalOpen(false)}
-        >
+      {isLeadModalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-y-auto rounded-3xl border border-[#E8DFCE] bg-[#FAF7F0]/95 backdrop-blur-2xl p-5 sm:p-6 shadow-2xl animate-reveal"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-transparent backdrop-blur-[2px] p-4"
+            onClick={() => setIsLeadModalOpen(false)}
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[88vh] w-full max-w-xl flex-col overflow-y-auto rounded-3xl border border-[#E8DFCE] bg-[#FAF7F0]/95 backdrop-blur-2xl p-5 sm:p-6 shadow-2xl animate-reveal"
+            >
             {/* Selected Lead Header */}
             <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
               <div className="flex items-center gap-3 min-w-0">
@@ -934,10 +1030,17 @@ export default function CallingPage() {
                     }}
                     className={`appearance-none rounded-full border py-1 pl-3 pr-7 text-xs font-semibold outline-none cursor-pointer ${STATUS_STYLES[selectedLead.status]}`}
                   >
-                    <option value="Completed">Completed</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Dialed">Dialed</option>
-                    <option value="Callback">Callback</option>
+                    {SET_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                    {selectedLead.status === "Dialed" && (
+                      <option value="Dialed">Dialed</option>
+                    )}
+                    {selectedLead.status === "Callback" && (
+                      <option value="Callback">Callback</option>
+                    )}
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 opacity-70" />
                 </div>
@@ -1214,9 +1317,7 @@ export default function CallingPage() {
                       <span className="mr-1 text-[11px] font-semibold text-slate-500">
                         Set Status:
                       </span>
-                      {(
-                        ["Pending", "Dialed", "Callback", "Completed"] as CallStatus[]
-                      ).map((statusOption) => {
+                      {SET_STATUS_OPTIONS.map((statusOption) => {
                         const active = selectedLead.status === statusOption;
                         return (
                           <button
@@ -1462,9 +1563,9 @@ export default function CallingPage() {
               )}
           </div>
         </div>
-        </div>
-  )
-}
-    </div >
+        </div>,
+        document.body
+      )}
+    </div>
   );
 }

@@ -35,6 +35,7 @@ interface VisitRecord {
   address: string;
   visitType: VisitType;
   caseType: string;
+  caseDetails?: string;
   documentType: string;
   documentsCollected: string;
   requiredDocs: RequiredDocItem[];
@@ -158,6 +159,7 @@ export default function VisitsPage() {
     phone: "",
     address: "",
     caseType: "",
+    caseDetails: "",
   });
 
   const selectedVisit = useMemo(
@@ -174,6 +176,7 @@ export default function VisitsPage() {
       phone: visit.phone,
       address: visit.address,
       caseType: visit.caseType,
+      caseDetails: visit.caseDetails || "",
     });
   };
 
@@ -189,6 +192,7 @@ export default function VisitsPage() {
               phone: editForm.phone,
               address: editForm.address,
               caseType: editForm.caseType,
+              caseDetails: editForm.caseDetails,
             }
           : v
       )
@@ -633,7 +637,7 @@ export default function VisitsPage() {
       {/* Log / Schedule Visit Modal */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-transparent p-4 backdrop-blur-[2px]"
           onClick={() => setIsModalOpen(false)}
         >
           <div
@@ -811,7 +815,7 @@ export default function VisitsPage() {
       {/* Visit Details & 2-Step Collection Dialog */}
       {selectedVisit && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-transparent p-4 backdrop-blur-[2px]"
           onClick={() => setSelectedVisitId(null)}
         >
           <div
@@ -897,6 +901,16 @@ export default function VisitsPage() {
                             {selectedVisit.documentType}
                           </span>
                         </div>
+                        {selectedVisit.caseDetails && (
+                          <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                            <span className="text-slate-400 block">
+                              Case Details
+                            </span>
+                            <p className="mt-0.5 font-medium text-[#14243B]">
+                              {selectedVisit.caseDetails}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       {/* Location + Google Maps Redirect */}
@@ -1006,6 +1020,23 @@ export default function VisitsPage() {
                           <option>Revenue Matter</option>
                           <option>Corporate</option>
                         </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-slate-600">
+                          Case Details
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={editForm.caseDetails}
+                          onChange={(e) =>
+                            setEditForm({
+                              ...editForm,
+                              caseDetails: e.target.value,
+                            })
+                          }
+                          placeholder="Enter case details, survey/case number, or visit notes..."
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#CA8E1F]"
+                        />
                       </div>
                       <div className="flex justify-end gap-2 pt-2">
                         <button
