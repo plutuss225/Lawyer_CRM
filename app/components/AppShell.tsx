@@ -44,8 +44,12 @@ const NAV_ITEMS = [
   { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
 ];
 
-const SERVICES_ITEMS = [
-  { label: "Calling", icon: Phone },
+const SERVICES_ITEMS: Array<{
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  href?: string;
+}> = [
+  { label: "Calling", icon: Phone, href: "/calling" },
   { label: "Civil Litigation", icon: Scale },
   { label: "Property & Real Estate Laws", icon: Building2 },
   { label: "Revenue Matter", icon: Landmark },
@@ -143,20 +147,41 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex w-full flex-col gap-3">
           {SERVICES_ITEMS.map((service) => {
             const Icon = service.icon;
-            const isSelected = activeService === service.label;
+            const isSelected = service.href
+              ? pathname === service.href
+              : activeService === service.label;
+            const itemClassName = `flex items-center rounded-2xl py-3 text-left text-xs font-semibold transition ${
+              servicesOpen ? "w-full gap-3 px-3.5" : "mx-auto w-11 justify-center"
+            } ${
+              isSelected
+                ? "bg-white/25 text-white shadow-xs"
+                : "text-white/85 hover:bg-white/15 hover:text-white"
+            }`;
+
+            if (service.href) {
+              return (
+                <Link
+                  key={service.label}
+                  href={service.href}
+                  onClick={() => setActiveService(service.label)}
+                  title={service.label}
+                  className={itemClassName}
+                >
+                  <Icon className="h-5.5 w-5.5 shrink-0" />
+                  {servicesOpen && (
+                    <span className="truncate">{service.label}</span>
+                  )}
+                </Link>
+              );
+            }
+
             return (
               <button
                 key={service.label}
                 type="button"
                 onClick={() => setActiveService(service.label)}
                 title={service.label}
-                className={`flex items-center rounded-2xl py-3 text-left text-xs font-semibold transition ${
-                  servicesOpen ? "w-full gap-3 px-3.5" : "mx-auto w-11 justify-center"
-                } ${
-                  isSelected
-                    ? "bg-white/25 text-white shadow-xs"
-                    : "text-white/85 hover:bg-white/15 hover:text-white"
-                }`}
+                className={itemClassName}
               >
                 <Icon className="h-5.5 w-5.5 shrink-0" />
                 {servicesOpen && (
