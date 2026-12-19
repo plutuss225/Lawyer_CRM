@@ -269,7 +269,7 @@ export default function AttendancePage() {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="rounded-xl border border-[#E8DFCE] bg-white py-2 pl-9 pr-3 text-xs font-semibold text-[#14243B] shadow-2xs outline-none focus:border-[#CA8E1F]"
+                className="rounded-xl border border-[#E8DFCE] bg-white/45 backdrop-blur-2xl py-2 pl-9 pr-3 text-xs font-semibold text-[#14243B] shadow-2xs outline-none focus:border-[#CA8E1F]"
               />
             </div>
             <button
@@ -288,7 +288,7 @@ export default function AttendancePage() {
         <button
           type="button"
           onClick={() => setStatusFilter("All")}
-          className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`flex items-center gap-3 rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             statusFilter === "All"
               ? "border-[#CA8E1F] ring-1 ring-[#CA8E1F]/30"
               : "border-slate-200"
@@ -308,7 +308,7 @@ export default function AttendancePage() {
         <button
           type="button"
           onClick={() => setStatusFilter("Present")}
-          className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`flex items-center gap-3 rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             statusFilter === "Present"
               ? "border-emerald-400 ring-1 ring-emerald-200"
               : "border-slate-200"
@@ -328,7 +328,7 @@ export default function AttendancePage() {
         <button
           type="button"
           onClick={() => setStatusFilter("Late")}
-          className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`flex items-center gap-3 rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             statusFilter === "Late"
               ? "border-amber-400 ring-1 ring-amber-200"
               : "border-slate-200"
@@ -346,7 +346,7 @@ export default function AttendancePage() {
         <button
           type="button"
           onClick={() => setStatusFilter("Absent")}
-          className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`flex items-center gap-3 rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             statusFilter === "Absent"
               ? "border-rose-400 ring-1 ring-rose-200"
               : "border-slate-200"
@@ -366,7 +366,7 @@ export default function AttendancePage() {
         <button
           type="button"
           onClick={() => setStatusFilter("On Leave")}
-          className={`col-span-2 sm:col-span-1 flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`col-span-2 sm:col-span-1 flex items-center gap-3 rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             statusFilter === "On Leave"
               ? "border-blue-400 ring-1 ring-blue-200"
               : "border-slate-200"
@@ -385,7 +385,7 @@ export default function AttendancePage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-3 shadow-xs">
         <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -408,7 +408,7 @@ export default function AttendancePage() {
                   className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
                     statusFilter === tab
                       ? "bg-[#CA8E1F] text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      : "border border-slate-200 bg-white/45 backdrop-blur-2xl text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   {tab}
@@ -452,7 +452,7 @@ export default function AttendancePage() {
           {filteredRecords.map((rec) => (
             <div
               key={rec.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-[#CA8E1F]/60 hover:shadow-md"
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-[#CA8E1F]/60 hover:shadow-md"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -516,7 +516,7 @@ export default function AttendancePage() {
                   setDetailEmployee(rec);
                   setSelectedCalendarDay(18);
                 }}
-                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 transition hover:border-[#CA8E1F] hover:bg-[#FAF7F0] hover:text-[#14243B]"
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white/45 backdrop-blur-2xl py-2 text-xs font-semibold text-slate-700 transition hover:border-[#CA8E1F] hover:bg-[#FAF7F0] hover:text-[#14243B]"
               >
                 <Eye className="h-3.5 w-3.5 text-[#B47B14]" />
                 View Details
@@ -524,13 +524,13 @@ export default function AttendancePage() {
             </div>
           ))}
           {filteredRecords.length === 0 && (
-            <div className="col-span-full rounded-2xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">
+            <div className="col-span-full rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl py-12 text-center text-sm text-slate-500">
               No employees match the current filter.
             </div>
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl shadow-xs">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50/80 text-xs uppercase text-slate-500">
             <tr>
@@ -604,7 +604,7 @@ export default function AttendancePage() {
                       setDetailEmployee(rec);
                       setSelectedCalendarDay(18);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#CA8E1F] hover:bg-[#FAF7F0] hover:text-[#14243B]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#CA8E1F] hover:bg-[#FAF7F0] hover:text-[#14243B]"
                   >
                     <Eye className="h-3.5 w-3.5 text-[#B47B14]" />
                     View Details
@@ -634,7 +634,7 @@ export default function AttendancePage() {
           onClick={() => setDetailEmployee(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Dialog Header */}
@@ -655,14 +655,14 @@ export default function AttendancePage() {
               <button
                 type="button"
                 onClick={() => setDetailEmployee(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-600"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/45 backdrop-blur-2xl hover:text-slate-600"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Monthly Stats Summary */}
-            <div className="grid grid-cols-2 gap-2 border-b border-slate-100 bg-white px-4 py-3 sm:grid-cols-5 sm:px-6">
+            <div className="grid grid-cols-2 gap-2 border-b border-slate-100 bg-white/45 backdrop-blur-2xl px-4 py-3 sm:grid-cols-5 sm:px-6">
               <div className="rounded-xl border border-slate-200 bg-[#FAF7F0] px-3 py-2 text-center">
                 <div className="text-base font-bold text-[#14243B]">
                   {monthlyStats.workingDays}
@@ -770,7 +770,7 @@ export default function AttendancePage() {
                             ? "border-[#CA8E1F] bg-[#FAF7F0] text-[#14243B] ring-1 ring-[#CA8E1F]"
                             : d.isWeekend
                             ? "border-slate-100 bg-slate-50 text-slate-400 hover:border-slate-200"
-                            : "border-slate-200 bg-white text-slate-700 hover:border-[#CA8E1F]/60"
+                            : "border-slate-200 bg-white/45 backdrop-blur-2xl text-slate-700 hover:border-[#CA8E1F]/60"
                         }`}
                       >
                         <span>{d.day}</span>
@@ -808,7 +808,7 @@ export default function AttendancePage() {
                     </div>
 
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between rounded-xl bg-white p-3 border border-slate-200/80">
+                      <div className="flex items-center justify-between rounded-xl bg-white/45 backdrop-blur-2xl p-3 border border-slate-200/80">
                         <span className="text-xs font-medium text-slate-500">
                           Login Time
                         </span>
@@ -816,7 +816,7 @@ export default function AttendancePage() {
                           {selectedDayDetail.login}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between rounded-xl bg-white p-3 border border-slate-200/80">
+                      <div className="flex items-center justify-between rounded-xl bg-white/45 backdrop-blur-2xl p-3 border border-slate-200/80">
                         <span className="text-xs font-medium text-slate-500">
                           Logout Time
                         </span>
@@ -824,7 +824,7 @@ export default function AttendancePage() {
                           {selectedDayDetail.logout}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between rounded-xl bg-white p-3 border border-slate-200/80">
+                      <div className="flex items-center justify-between rounded-xl bg-white/45 backdrop-blur-2xl p-3 border border-slate-200/80">
                         <span className="text-xs font-medium text-slate-500">
                           Working Hours
                         </span>

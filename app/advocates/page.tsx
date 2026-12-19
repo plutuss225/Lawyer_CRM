@@ -1,56 +1,203 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useCRM } from "../context/CRMContext";
-import { PlusIcon, SearchIcon } from "../components/Icons";
+import { CloseIcon, PlusIcon, SearchIcon } from "../components/Icons";
+
+type DepartmentName =
+  | "Conveyancing Team"
+  | "Registration Team"
+  | "Court Team"
+  | "Intern"
+  | "Account / Admin";
+
+interface TeamMember {
+  id: string;
+  name: string;
+  department: DepartmentName;
+  role: string;
+  phone: string;
+  email: string;
+  specialization: string;
+  avatarUrl?: string;
+  linkedAdvocateId?: string;
+}
+
+const MALE_NAMES = new Set([
+  "Sagar Pujari",
+  "Vikas Dandge",
+  "Prashant Gosavi",
+  "Pawan Deshmukh",
+  "Vishal Pawar",
+  "Yogesh Gaikwad",
+  "Nitin Wable",
+  "Sagar Sir",
+  "Vaibhav Wable",
+  "Vrushabh Gaikwad",
+  "Pranav Navale",
+]);
+
+function getStaffAvatar(name: string, index: number): string {
+  if (name === "Manju Shamdasani") return "/images/manju-shamdasani.jpg";
+  if (MALE_NAMES.has(name)) {
+    return index % 2 === 0 ? "/images/adv-1.jpg" : "/images/adv-3.jpg";
+  }
+  return index % 2 === 0 ? "/images/adv-2.jpg" : "/images/adv-4.jpg";
+}
+
+const DEPARTMENT_MEMBERS: TeamMember[] = [
+  // Conveyancing Team (12)
+  ...[
+    "Tamanna Rohra",
+    "Manju Shamdasani",
+    "Payal Nagrani",
+    "Deepali Chingunde",
+    "Priya Gavhane",
+    "Dipali Gosavi",
+    "Juhi Apar",
+    "Ria Madhwani",
+    "Madhavi Deshpande",
+    "Sagar Pujari",
+    "Tejaswee Jagdale",
+    "Vikas Dandge",
+  ].map((name, i) => ({
+    id: `conv-${i + 1}`,
+    name,
+    department: "Conveyancing Team" as const,
+    role: "Conveyancing Executive",
+    phone: `+91 98230 10${String(i + 10).padStart(2, "0")}`,
+    email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
+    specialization: "Conveyancing & Property Documentation",
+    avatarUrl: getStaffAvatar(name, i),
+  })),
+
+  // Registration Team (6)
+  ...[
+    "Prashant Gosavi",
+    "Pawan Deshmukh",
+    "Vishal Pawar",
+    "Yogesh Gaikwad",
+    "Nitin Wable",
+    "Sagar Sir",
+  ].map((name, i) => ({
+    id: `reg-${i + 1}`,
+    name,
+    department: "Registration Team" as const,
+    role: "Registration Specialist",
+    phone: `+91 98231 20${String(i + 10).padStart(2, "0")}`,
+    email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
+    specialization: "Sub-Registrar & Stamp Duty",
+    avatarUrl: getStaffAvatar(name, i),
+  })),
+
+  // Court Team (6)
+  ...[
+    "Vaibhav Wable",
+    "Vrushabh Gaikwad",
+    "Pranav Navale",
+    "Srushti Bhishikar",
+    "Rajshri Madake",
+    "Kimaya Wable",
+  ].map((name, i) => ({
+    id: `court-${i + 1}`,
+    name,
+    department: "Court Team" as const,
+    role: "Court Advocate / Clerk",
+    phone: `+91 98232 30${String(i + 10).padStart(2, "0")}`,
+    email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
+    specialization: "Civil & Criminal Litigation",
+    avatarUrl: getStaffAvatar(name, i),
+  })),
+
+  // Intern (4)
+  ...["Perl", "Shrutika Kate", "Kimaya Wable", "Rajshri Madake"].map(
+    (name, i) => ({
+      id: `intern-${i + 1}`,
+      name,
+      department: "Intern" as const,
+      role: "Legal Intern",
+      phone: `+91 98233 40${String(i + 10).padStart(2, "0")}`,
+      email: `${name.toLowerCase().replace(/\s+/g, ".")}@legaldesk.in`,
+      specialization: "Legal Research & Drafting",
+      avatarUrl: getStaffAvatar(name, i),
+    })
+  ),
+
+  // Account / Admin (1)
+  {
+    id: "admin-1",
+    name: "Shilpa Khedkar",
+    department: "Account / Admin",
+    role: "Accounts & Admin Manager",
+    phone: "+91 98234 50101",
+    email: "shilpa.khedkar@legaldesk.in",
+    specialization: "Billing, Accounts & Office Administration",
+    avatarUrl: getStaffAvatar("Shilpa Khedkar", 0),
+  },
+];
+
+const DEPARTMENTS: DepartmentName[] = [
+  "Conveyancing Team",
+  "Registration Team",
+  "Court Team",
+  "Intern",
+  "Account / Admin",
+];
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
 
 export default function AdvocatesPage() {
-  const { advocates, cases, setSelectedCase, setIsAddModalOpen } = useCRM();
+  const { cases, setSelectedCase, setIsAddModalOpen } = useCRM();
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("All");
-  const [selectedAdvId, setSelectedAdvId] = useState(advocates[0]?.id || "");
+  const [departmentFilter, setDepartmentFilter] = useState<
+    "All" | DepartmentName
+  >("All");
+  const [selectedMemberId, setSelectedMemberId] = useState(
+    DEPARTMENT_MEMBERS[0].id
+  );
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"Profile" | "Cases" | "Activity">(
     "Profile"
   );
-  const detailPanelRef = useRef<HTMLDivElement | null>(null);
 
-  const handleSelectAdvocate = (
+  const handleSelectMember = (
     id: string,
     tab?: "Profile" | "Cases" | "Activity"
   ) => {
-    setSelectedAdvId(id);
-    if (tab) setDrawerTab(tab);
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      requestAnimationFrame(() => {
-        detailPanelRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      });
-    }
+    setSelectedMemberId(id);
+    setDrawerTab(tab ?? "Profile");
+    setIsDetailModalOpen(true);
   };
 
-  const filteredAdvocates = useMemo(() => {
+  const filteredMembers = useMemo(() => {
     const q = search.toLowerCase();
-    return advocates.filter((a) => {
+    return DEPARTMENT_MEMBERS.filter((m) => {
       const matchesSearch =
         !q ||
-        a.name.toLowerCase().includes(q) ||
-        a.role.toLowerCase().includes(q) ||
-        a.specialization.toLowerCase().includes(q);
-      const matchesRole = roleFilter === "All" || a.role === roleFilter;
-      return matchesSearch && matchesRole;
+        m.name.toLowerCase().includes(q) ||
+        m.role.toLowerCase().includes(q) ||
+        m.department.toLowerCase().includes(q);
+      const matchesDept =
+        departmentFilter === "All" || m.department === departmentFilter;
+      return matchesSearch && matchesDept;
     });
-  }, [advocates, search, roleFilter]);
+  }, [search, departmentFilter]);
 
-  const selectedAdv =
-    advocates.find((a) => a.id === selectedAdvId) || advocates[0];
+  const selectedMember =
+    DEPARTMENT_MEMBERS.find((m) => m.id === selectedMemberId) ||
+    DEPARTMENT_MEMBERS[0];
 
-  const selectedAdvCases = useMemo(
-    () => cases.filter((c) => c.assignedAdvocateId === selectedAdv?.id),
-    [cases, selectedAdv]
-  );
+  const selectedMemberCases = useMemo(() => {
+    return cases.slice(0, 2);
+  }, [cases]);
 
   return (
     <div className="space-y-5">
@@ -69,10 +216,11 @@ export default function AdvocatesPage() {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-[#14243B]">
-                Advocates &amp; Staff
+                Employees &amp; Staff Directory
               </h2>
               <p className="text-xs text-slate-500">
-                Manage your team of advocates and staff members
+                Browse departments: Conveyancing, Registration, Court Team,
+                Interns &amp; Account / Admin
               </p>
             </div>
           </div>
@@ -87,121 +235,128 @@ export default function AdvocatesPage() {
         </button>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 text-lg">
-            ⚖️
-          </div>
-          <div>
-            <p className="text-xl font-bold text-[#14243B]">
-              {advocates.length}
-            </p>
-            <p className="text-xs text-slate-500">Advocates</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600 text-lg">
-            🧑‍💼
-          </div>
-          <div>
-            <p className="text-xl font-bold text-[#14243B]">3</p>
-            <p className="text-xs text-slate-500">Staff Members</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 text-lg">
-            🎓
-          </div>
-          <div>
-            <p className="text-xl font-bold text-[#14243B]">1</p>
-            <p className="text-xs text-slate-500">Interns</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-[#14243B] text-lg">
-            💼
-          </div>
-          <div>
-            <p className="text-xl font-bold text-[#14243B]">
-              {advocates.length + 4}
-            </p>
-            <p className="text-xs text-slate-500">Total Members</p>
-          </div>
-        </div>
+      {/* Department KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <button
+          type="button"
+          onClick={() => setDepartmentFilter("All")}
+          className={`rounded-2xl border bg-white/75 backdrop-blur-md p-3.5 text-left shadow-xs transition ${
+            departmentFilter === "All"
+              ? "border-[#CA8E1F] ring-1 ring-[#CA8E1F]/30"
+              : "border-slate-200 hover:border-slate-300"
+          }`}
+        >
+          <p className="text-xl font-bold text-[#14243B]">
+            {DEPARTMENT_MEMBERS.length}
+          </p>
+          <p className="text-xs font-medium text-slate-500">All Members</p>
+        </button>
+        {DEPARTMENTS.map((dept) => {
+          const count = DEPARTMENT_MEMBERS.filter(
+            (m) => m.department === dept
+          ).length;
+          const active = departmentFilter === dept;
+          return (
+            <button
+              key={dept}
+              type="button"
+              onClick={() => setDepartmentFilter(dept)}
+              className={`rounded-2xl border bg-white/75 backdrop-blur-md p-3.5 text-left shadow-xs transition ${
+                active
+                  ? "border-[#CA8E1F] ring-1 ring-[#CA8E1F]/30"
+                  : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <p className="text-xl font-bold text-[#14243B]">{count}</p>
+              <p className="truncate text-xs font-medium text-slate-500">
+                {dept}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-        <div className="relative flex-1 min-w-[220px]">
+      {/* Search & Department Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/75 backdrop-blur-md p-3 shadow-xs">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
           <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, role or specialization..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-[#14243B] focus:bg-white focus:outline-none"
+            placeholder="Search employee, role, or department..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[#CA8E1F]"
           />
         </div>
-        <select
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium"
-        >
-          <option value="All">All Roles</option>
-          <option value="Managing Partner">Managing Partner</option>
-          <option value="Senior Advocate">Senior Advocate</option>
-          <option value="Associate Advocate">Associate Advocate</option>
-          <option value="Junior Advocate">Junior Advocate</option>
-        </select>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(["All", ...DEPARTMENTS] as const).map((dept) => (
+            <button
+              key={dept}
+              type="button"
+              onClick={() => setDepartmentFilter(dept)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                departmentFilter === dept
+                  ? "bg-[#CA8E1F] text-white"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {dept}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Main Grid + Right Detail Drawer */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Advocate Cards */}
-        <div className="lg:col-span-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {filteredAdvocates.map((adv) => {
-            const isSelected = adv.id === selectedAdv?.id;
-            const advCasesCount = cases.filter(
-              (c) => c.assignedAdvocateId === adv.id
-            ).length;
+      {/* Employee Cards Grid */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {filteredMembers.map((member) => {
+          const isSelected = isDetailModalOpen && member.id === selectedMember?.id;
             return (
               <div
-                key={adv.id}
-                onClick={() => handleSelectAdvocate(adv.id)}
-                className={`cursor-pointer rounded-2xl border border-l-4 border-l-[#C5A065] bg-white p-4 shadow-xs transition ${
+                key={member.id}
+                onClick={() => handleSelectMember(member.id)}
+                className={`cursor-pointer rounded-2xl border border-l-4 border-l-[#C5A065] bg-white/80 backdrop-blur-md p-4 shadow-xs transition ${
                   isSelected
                     ? "border-[#C5A065] ring-1 ring-[#C5A065]/30"
                     : "border-slate-200 hover:border-slate-300"
                 }`}
               >
                 <div className="flex items-start justify-between">
-                  <img
-                    src={`/images/${adv.id}.jpg`}
-                    alt={adv.name}
-                    className="h-12 w-12 rounded-full object-cover border border-slate-200"
-                  />
+                  {member.avatarUrl ? (
+                    <div className="h-13 w-13 shrink-0 overflow-hidden rounded-full border-2 border-[#D99B26]/70 bg-white shadow-xs">
+                      <img
+                        src={member.avatarUrl}
+                        alt={member.name}
+                        className={`h-full w-full object-cover object-top ${
+                          member.avatarUrl.includes("manju-shamdasani")
+                            ? "scale-125"
+                            : ""
+                        }`}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-13 w-13 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-xs font-bold text-white">
+                      {getInitials(member.name)}
+                    </div>
+                  )}
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                     Active
                   </span>
                 </div>
 
                 <h3 className="mt-3 text-base font-bold text-[#14243B]">
-                  Adv. {adv.name}
+                  {member.name}
                 </h3>
-                <p className="text-xs text-slate-500">{adv.role}</p>
+                <p className="text-xs text-slate-500">{member.role}</p>
 
                 <div className="mt-3 space-y-1 text-xs text-slate-600">
-                  <p>📞 {adv.phone}</p>
-                  <p className="truncate">✉️ {adv.email}</p>
+                  <p>📞 {member.phone}</p>
+                  <p className="truncate">✉️ {member.email}</p>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between">
-                  <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700">
-                    {adv.specialization.split("&")[0].trim()}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">
-                    {advCasesCount} case(s)
+                  <span className="rounded-md bg-[#FAF7F0] border border-[#E8DFCE] px-2.5 py-1 text-[11px] font-semibold text-[#B47B14]">
+                    {member.department}
                   </span>
                 </div>
 
@@ -210,7 +365,7 @@ export default function AdvocatesPage() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleSelectAdvocate(adv.id, "Profile");
+                      handleSelectMember(member.id, "Profile");
                     }}
                     className="flex-1 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#C5A065] hover:bg-[#C5A065]/10 hover:text-[#14243B] transition"
                   >
@@ -220,11 +375,11 @@ export default function AdvocatesPage() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleSelectAdvocate(adv.id, "Cases");
+                      handleSelectMember(member.id, "Cases");
                     }}
                     className="flex-1 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#C5A065] hover:bg-[#C5A065]/10 hover:text-[#14243B] transition"
                   >
-                    ⚖️ Cases ({advCasesCount})
+                    ⚖️ Cases
                   </button>
                 </div>
               </div>
@@ -232,117 +387,115 @@ export default function AdvocatesPage() {
           })}
         </div>
 
-        {/* Right: Member Detail Panel */}
-        {selectedAdv && (
+        {/* Member Detail Modal Popup */}
+        {isDetailModalOpen && selectedMember && (
           <div
-            ref={detailPanelRef}
-            className="lg:col-span-4 scroll-mt-20 rounded-2xl border border-slate-200 border-t-4 border-t-[#C5A065] bg-white p-5 shadow-xs h-fit lg:sticky lg:top-20"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-transparent backdrop-blur-[2px] p-4"
+            onClick={() => setIsDetailModalOpen(false)}
           >
-            <div className="flex items-center gap-4">
-              <img
-                src={`/images/${selectedAdv.id}.jpg`}
-                alt={selectedAdv.name}
-                className="h-16 w-16 rounded-full object-cover border border-slate-200"
-              />
-              <div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                  Active
-                </span>
-                <h3 className="mt-1 text-lg font-bold text-[#14243B]">
-                  Adv. {selectedAdv.name}
-                </h3>
-                <p className="text-xs text-slate-500">{selectedAdv.role}</p>
-              </div>
-            </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 border-t-4 border-t-[#C5A065] bg-[#FAF7F0]/95 backdrop-blur-2xl p-6 shadow-2xl animate-reveal"
+            >
+              <button
+                type="button"
+                onClick={() => setIsDetailModalOpen(false)}
+                aria-label="Close member details"
+                className="absolute right-4 top-4 rounded-xl border border-slate-200 bg-white/80 p-1.5 text-slate-500 transition hover:bg-white hover:text-[#14243B]"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
 
-            {/* Tabs */}
-            <div className="mt-5 flex gap-5 border-b border-slate-200 text-xs font-semibold">
-              {(["Profile", "Cases", "Activity"] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setDrawerTab(t)}
-                  className={`pb-2.5 border-b-2 transition ${
-                    drawerTab === t
-                      ? "border-[#C5A065] text-[#14243B]"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  {t === "Cases" ? `Cases (${selectedAdvCases.length})` : t}
-                </button>
-              ))}
-            </div>
-
-            {drawerTab === "Profile" && (
-              <div className="mt-4 space-y-4 text-xs">
-                <div className="space-y-2 text-slate-700">
-                  <p>📞 {selectedAdv.phone}</p>
-                  <p>✉️ {selectedAdv.email}</p>
-                  <p>⚖️ {selectedAdv.specialization}</p>
-                  <p>🪪 Bar Council ID: {selectedAdv.barCouncilId}</p>
-                </div>
-
-                <div>
-                  <p className="font-bold text-[#14243B] mb-1">About</p>
-                  <p className="text-slate-600 leading-relaxed">
-                    Experienced advocate specializing in{" "}
-                    {selectedAdv.specialization.toLowerCase()} with active
-                    appearances across District &amp; High Courts.
-                  </p>
-                </div>
-
-                <div className="pt-2 space-y-2">
-                  <p className="font-bold text-[#14243B]">Quick Actions</p>
-                  <button
-                    onClick={() => setDrawerTab("Cases")}
-                    className="w-full rounded-xl bg-[#14243B] py-2.5 text-xs font-semibold text-white hover:bg-[#1e3556]"
-                  >
-                    📅 View Assigned Cases ({selectedAdvCases.length})
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {drawerTab === "Cases" && (
-              <div className="mt-4 space-y-2">
-                {selectedAdvCases.length === 0 ? (
-                  <p className="text-xs text-slate-400">
-                    No cases currently assigned.
-                  </p>
+              <div className="flex items-center gap-4 pr-8">
+                {selectedMember.avatarUrl ? (
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#D99B26]/70 bg-white shadow-xs">
+                    <img
+                      src={selectedMember.avatarUrl}
+                      alt={selectedMember.name}
+                      className={`h-full w-full object-cover object-top ${
+                        selectedMember.avatarUrl.includes("manju-shamdasani")
+                          ? "scale-125"
+                          : ""
+                      }`}
+                    />
+                  </div>
                 ) : (
-                  selectedAdvCases.map((c) => (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-base font-bold text-white">
+                    {getInitials(selectedMember.name)}
+                  </div>
+                )}
+                <div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    {selectedMember.department}
+                  </span>
+                  <h3 className="mt-1 text-lg font-bold text-[#14243B]">
+                    {selectedMember.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">{selectedMember.role}</p>
+                </div>
+              </div>
+
+              {/* Tabs */}
+              <div className="mt-5 flex gap-5 border-b border-slate-200 text-xs font-semibold">
+                {(["Profile", "Cases", "Activity"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setDrawerTab(t)}
+                    className={`pb-2.5 border-b-2 transition ${
+                      drawerTab === t
+                        ? "border-[#C5A065] text-[#14243B]"
+                        : "border-transparent text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+
+              {drawerTab === "Profile" && (
+                <div className="mt-4 space-y-3 text-xs">
+                  <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-slate-700">
+                    <p>📞 {selectedMember.phone}</p>
+                    <p>✉️ {selectedMember.email}</p>
+                    <p>🏢 {selectedMember.department}</p>
+                    <p>⚖️ {selectedMember.specialization}</p>
+                  </div>
+                </div>
+              )}
+
+              {drawerTab === "Cases" && (
+                <div className="mt-4 space-y-2">
+                  {selectedMemberCases.map((c) => (
                     <button
                       key={c.id}
-                      onClick={() => setSelectedCase(c)}
-                      className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-left hover:bg-slate-100"
+                      type="button"
+                      onClick={() => {
+                        setIsDetailModalOpen(false);
+                        setSelectedCase(c);
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-white/80 p-3 text-left transition hover:border-[#CA8E1F]"
                     >
-                      <div>
-                        <p className="text-xs font-bold text-[#14243B]">
-                          {c.title}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {c.caseNumber} • {c.court}
-                        </p>
+                      <div className="text-xs font-bold text-[#14243B]">
+                        {c.title}
                       </div>
-                      <span className="text-[11px] font-semibold text-[#4B83E5]">
-                        Open →
-                      </span>
+                      <div className="text-[11px] text-slate-500">
+                        {c.caseNumber} • {c.currentStatus}
+                      </div>
                     </button>
-                  ))
-                )}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
 
-            {drawerTab === "Activity" && (
-              <div className="mt-4 space-y-2 text-xs text-slate-600">
-                <p>• Active member of LegalDesk litigation team.</p>
-                <p>
-                  • Currently managing {selectedAdvCases.length} case(s).
-                </p>
-              </div>
-            )}
+              {drawerTab === "Activity" && (
+                <div className="mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-xs text-slate-600">
+                  Active in {selectedMember.department}. Assigned to ongoing
+                  client matters and documentation.
+                </div>
+              )}
+            </div>
           </div>
         )}
-      </div>
     </div>
   );
 }

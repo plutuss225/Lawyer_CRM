@@ -89,28 +89,21 @@ export default function DashboardPage() {
   return (
     <>
       {/* Modern Hero Banner with Background Illustration */}
-      <div
-        className="animate-reveal relative overflow-hidden rounded-2xl bg-[position:65%_25%] sm:bg-[position:right_25%] p-5 sm:p-8 text-white shadow-md"
-        style={{
-          backgroundImage:
-            "linear-gradient(105deg, rgba(10,37,58,0.97) 35%, rgba(14,74,102,0.88) 58%, rgba(14,74,102,0.2) 78%, rgba(14,74,102,0) 100%), url('/images/dashboard-banner.jpg')",
-          backgroundSize: "cover",
-        }}
-      >
+      <div className="animate-reveal relative -mt-3 overflow-visible rounded-2xl bg-transparent px-5 pt-1 pb-5 sm:px-8 sm:pt-2 sm:pb-6 text-[#14243B]">
         <div className="relative z-10 max-w-2xl space-y-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3.5 py-1 text-xs font-semibold text-amber-300 backdrop-blur-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF7F0] border border-[#D99B26]/40 px-3.5 py-1 text-xs font-semibold text-[#B47B14]">
             ★ LegalDesk Practice Suite
           </span>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#14243B]">
             Welcome back, Adv. Rajesh Kumar
           </h2>
-          <p className="hidden sm:block text-sm text-slate-200 max-w-xl">
+          <p className="hidden sm:block text-sm text-slate-600 max-w-xl">
             You have{" "}
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[#14243B]">
               {upcomingHearings.length} upcoming hearings
             </span>{" "}
             and{" "}
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[#14243B]">
               {stats.activeCases} active cases
             </span>{" "}
             across District &amp; High Courts.
@@ -124,7 +117,7 @@ export default function DashboardPage() {
             </button>
             <Link
               href="/hearings"
-              className="rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white backdrop-blur-xs hover:bg-white/20 transition"
+              className="rounded-full border border-[#14243B]/25 bg-transparent px-5 py-2.5 text-xs font-semibold text-[#14243B] hover:bg-white/60 transition"
             >
               View Hearing Calendar →
             </Link>
@@ -136,7 +129,7 @@ export default function DashboardPage() {
       <div className="animate-reveal-delay-1 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Link
           href="/clients"
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60"
         >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Total Clients</p>
@@ -144,7 +137,7 @@ export default function DashboardPage() {
               <ClientsIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
           </div>
-          <ClientsIcon className="pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-[#14243B] opacity-[0.06]" />
+          <ClientsIcon className="fill-current [&_*]:fill-current pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-[#14243B] opacity-[0.06]" />
           <p className="mt-1 text-xl sm:text-3xl font-bold text-[#14243B] truncate">
             {stats.totalClients}
           </p>
@@ -155,7 +148,7 @@ export default function DashboardPage() {
         </Link>
         <Link
           href="/cases"
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50"
         >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Active Cases</p>
@@ -163,7 +156,7 @@ export default function DashboardPage() {
               <CasesIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
           </div>
-          <CasesIcon className="pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-[#4B83E5] opacity-[0.08]" />
+          <CasesIcon className="fill-current [&_*]:fill-current pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-[#4B83E5] opacity-[0.08]" />
           <p className="mt-1 text-xl sm:text-3xl font-bold text-[#14243B] truncate">
             {stats.activeCases}
           </p>
@@ -174,7 +167,7 @@ export default function DashboardPage() {
         </Link>
         <Link
           href="/cases"
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-400/50"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-400/50"
         >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Closed Cases</p>
@@ -182,7 +175,7 @@ export default function DashboardPage() {
               <ScalesIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
           </div>
-          <ScalesIcon className="pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-emerald-600 opacity-[0.07]" />
+          <ScalesIcon className="fill-current [&_*]:fill-current pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-emerald-600 opacity-[0.07]" />
           <p className="mt-1 text-xl sm:text-3xl font-bold text-[#14243B] truncate">
             {stats.closedCases}
           </p>
@@ -191,7 +184,7 @@ export default function DashboardPage() {
             <span className="font-normal text-slate-400">vs last month</span>
           </p>
         </Link>
-        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60">
+        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60">
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">
               Outstanding Fees
@@ -200,7 +193,7 @@ export default function DashboardPage() {
               <DocumentsIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
           </div>
-          <DocumentsIcon className="pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-[#C5A065] opacity-[0.1]" />
+          <DocumentsIcon className="fill-current [&_*]:fill-current pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 sm:h-20 sm:w-20 text-[#C5A065] opacity-[0.1]" />
           <p className="mt-1 text-xl sm:text-3xl font-bold text-[#14243B] truncate">
             {formatINR(stats.outstandingFees)}
           </p>
@@ -213,7 +206,7 @@ export default function DashboardPage() {
       {/* Middle Grid */}
       <div className="animate-reveal-delay-2 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Case Overview Bar Chart */}
-        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-bold text-[#14243B]">
               Case Overview
@@ -256,7 +249,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Upcoming Hearings */}
-        <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-bold text-[#14243B]">
               Upcoming Hearings
@@ -301,7 +294,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Calendar Widget */}
-        <div className="lg:col-span-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <div className="lg:col-span-3 rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-base font-bold text-[#14243B]">
               December 2026
@@ -347,7 +340,7 @@ export default function DashboardPage() {
 {/* Bottom Row: Case Status Donut + Revenue Trend Bar Chart */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Case Status Horizontal Bar Chart Card */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/50">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/50">
           <h3 className="text-base font-bold text-[#14243B] mb-4">
             Case Status
           </h3>
@@ -384,7 +377,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Revenue Trend Line Graph Card */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50">
           <h3 className="text-base font-bold text-[#14243B] mb-4">
             Revenue Trend
           </h3>

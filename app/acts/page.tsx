@@ -316,7 +316,7 @@ export default function ActsPage() {
     <div className="space-y-5">
       {/* Top Banner with Generated Supreme Court Background */}
       <div
-        className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-6 shadow-xs"
         style={{
           backgroundImage:
             "linear-gradient(to right, rgba(255,255,255,0.96) 35%, rgba(255,255,255,0.65) 70%, rgba(255,255,255,0.2) 100%), url('/images/acts-banner.jpg')",
@@ -358,11 +358,11 @@ export default function ActsPage() {
               value={actSearch}
               onChange={(e) => setActSearch(e.target.value)}
               placeholder="Search Acts..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-[#14243B] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white/45 backdrop-blur-2xl py-2 pl-9 pr-3 text-sm focus:border-[#14243B] focus:outline-none"
             />
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 overflow-hidden shadow-xs">
+          <div className="rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl divide-y divide-slate-100 overflow-hidden shadow-xs">
             {filteredActs.map((act) => {
               const active = act.id === currentAct.id;
               return (
@@ -425,7 +425,7 @@ export default function ActsPage() {
                   className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
                     activeSubTab === tab
                       ? "bg-[#14243B] text-white"
-                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                      : "bg-white/45 backdrop-blur-2xl border border-slate-200 text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   {tab}
@@ -436,7 +436,7 @@ export default function ActsPage() {
 
           {/* Sections Split View */}
           {activeSubTab === "Sections" && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-12 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-12 rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-4 shadow-xs">
               <div
                 ref={sectionsPanelRef}
                 className="md:col-span-5 space-y-2 border-r border-slate-100 pr-2 scroll-mt-20"
@@ -517,7 +517,7 @@ export default function ActsPage() {
           )}
 
           {activeSubTab !== "Sections" && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-5 shadow-xs space-y-3">
               <h3 className="text-base font-bold text-[#14243B]">
                 Linked Firm Cases ({linkedCases.length})
               </h3>
@@ -552,7 +552,7 @@ export default function ActsPage() {
           )}
 
           {/* Related Sections */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-4 shadow-xs">
             <h4 className="text-sm font-bold text-[#14243B] mb-3">
               🔗 Related Sections
             </h4>

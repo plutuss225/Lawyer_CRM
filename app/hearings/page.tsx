@@ -109,7 +109,7 @@ export default function HearingsPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Day / Week / Month Toggle */}
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-1 shadow-xs">
             {(["Day", "Week", "Month"] as CalendarView[]).map((v) => (
               <button
                 key={v}
@@ -136,7 +136,7 @@ export default function HearingsPage() {
       </div>
 
       {/* Calendar Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+      <div className="rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl shadow-xs overflow-hidden">
         {/* Month Navigation */}
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <button
