@@ -13,6 +13,7 @@ import {
   HeartHandshake,
   ChevronRight,
   ChevronLeft,
+  MapPin,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -50,6 +51,7 @@ const SERVICES_ITEMS: Array<{
   href?: string;
 }> = [
   { label: "Calling", icon: Phone, href: "/calling" },
+  { label: "Client Visits", icon: MapPin, href: "/visits" },
   { label: "Civil Litigation", icon: Scale },
   { label: "Property & Real Estate Laws", icon: Building2 },
   { label: "Revenue Matter", icon: Landmark },
