@@ -15,6 +15,13 @@ import {
   ChevronLeft,
   MapPin,
   CheckCircle2,
+  Home,
+  FileCheck2,
+  Users,
+  Megaphone,
+  Gavel,
+  ShieldCheck,
+  FolderKanban,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -54,12 +61,13 @@ const SERVICES_ITEMS: Array<{
 }> = [
   { label: "Calling", icon: Phone, href: "/calling" },
   { label: "Client Visits", icon: MapPin, href: "/visits" },
-  { label: "Civil Litigation", icon: Scale },
-  { label: "Property & Real Estate Laws", icon: Building2 },
-  { label: "Revenue Matter", icon: Landmark },
-  { label: "Stamp Duty & Documentation", icon: FileSignature },
-  { label: "Corporate & Commercial Advisory", icon: Briefcase },
-  { label: "Matrimonial Disputes", icon: HeartHandshake },
+  { label: "Real Estate Documents", icon: Home, href: "/real-estate-documents" },
+  { label: "Legal Agreement & Contracts", icon: FileCheck2 },
+  { label: "Society & Community Documents", icon: Users },
+  { label: "Notice & Public Documents", icon: Megaphone },
+  { label: "Court & Legal Proceeding", icon: Gavel },
+  { label: "Financial & Security Documents", icon: ShieldCheck },
+  { label: "Other", icon: FolderKanban },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -107,8 +115,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     >
       {/* Left Sticky Services Sidebar */}
       <aside
-        className={`fixed left-0 top-1/2 z-30 -translate-y-1/2 hidden sm:flex flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-6 text-white shadow-xl transition-all duration-300 ${
-          servicesOpen ? "w-68 px-3.5" : "w-16 items-center px-2"
+        className={`fixed left-0 top-1/2 z-30 -translate-y-1/2 hidden sm:flex flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${
+          servicesOpen ? "w-68 px-3" : "w-14 items-center px-1.5"
         }`}
       >
         {/* Top-left & bottom-left smooth outward-curving fillets */}
@@ -132,8 +140,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setServicesOpen((prev) => !prev)}
           title={servicesOpen ? "Collapse Services" : "Expand Services"}
-          className={`mb-4 flex h-10 items-center justify-center rounded-2xl bg-white text-[#B47B14] shadow-sm transition hover:bg-[#FAF7F0] ${
-            servicesOpen ? "w-full justify-between px-3.5" : "w-10"
+          className={`mb-2 flex h-8 items-center justify-center rounded-xl bg-white text-[#B47B14] shadow-sm transition hover:bg-[#FAF7F0] ${
+            servicesOpen ? "w-full justify-between px-3" : "w-8"
           }`}
         >
           {servicesOpen && (
@@ -142,20 +150,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           )}
           {servicesOpen ? (
-            <ChevronLeft className="h-5 w-5 shrink-0" />
+            <ChevronLeft className="h-4 w-4 shrink-0" />
           ) : (
-            <ChevronRight className="h-5 w-5 shrink-0" />
+            <ChevronRight className="h-4 w-4 shrink-0" />
           )}
         </button>
 
-        <div className="flex w-full flex-col gap-3">
+        <div className="flex w-full flex-col gap-1">
           {SERVICES_ITEMS.map((service) => {
             const Icon = service.icon;
             const isSelected = service.href
               ? pathname === service.href
               : activeService === service.label;
-            const itemClassName = `flex items-center rounded-2xl py-3 text-left text-xs font-semibold transition ${
-              servicesOpen ? "w-full gap-3 px-3.5" : "mx-auto w-11 justify-center"
+            const itemClassName = `flex items-center rounded-xl py-2 text-left text-xs font-semibold transition ${
+              servicesOpen ? "w-full gap-2.5 px-3" : "mx-auto w-9 justify-center"
             } ${
               isSelected
                 ? "bg-white/25 text-white shadow-xs"
@@ -171,7 +179,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   title={service.label}
                   className={itemClassName}
                 >
-                  <Icon className="h-5.5 w-5.5 shrink-0" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   {servicesOpen && (
                     <span className="truncate">{service.label}</span>
                   )}

@@ -8,6 +8,10 @@ import {
   LayoutGrid,
   List,
   ChevronDown,
+  X,
+  Clock,
+  CheckCircle2,
+  FileText,
 } from "lucide-react";
 import { useCRM } from "../context/CRMContext";
 import type { CaseRecord } from "../types/crm";
@@ -27,6 +31,22 @@ interface ClientProfile {
   activeCount: number;
   closedCount: number;
   dueAmount: number;
+  docToBuild?: string;
+  holdStatus?: "Hold" | "Hold by Client";
+  buildStatus?: string;
+  estimatedDuration?: string;
+  buildTimeline?: Array<{
+    stage: string;
+    date: string;
+    done: boolean;
+    current?: boolean;
+    updatedBy?: string;
+  }>;
+  uploadedDocs?: Array<{
+    name: string;
+    size: string;
+    uploadedAt: string;
+  }>;
   primaryCase: CaseRecord;
 }
 
@@ -51,6 +71,14 @@ export default function ClientsPage() {
   const [sortBy, setSortBy] = useState<SortOption>("name_asc");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [vipOverrides, setVipOverrides] = useState<Record<string, boolean>>({});
+  const [selectedDocClient, setSelectedDocClient] =
+    useState<ClientProfile | null>(null);
+  const [docDialogTab, setDocDialogTab] = useState<
+    "Info" | "Uploaded Documents" | "Timeline"
+  >("Timeline");
+  const [docStatusOverrides, setDocStatusOverrides] = useState<
+    Record<string, string>
+  >({});
 
   const clientProfiles: ClientProfile[] = useMemo(() => {
     const map = new Map<string, ClientProfile>();
@@ -95,6 +123,107 @@ export default function ClientsPage() {
           closedCount: isClosed ? 1 : idx % 4,
           dueAmount: dues[idx % dues.length],
           primaryCase: c,
+        });
+      }
+    });
+
+    const docBuildClients: ClientProfile[] = [
+      {
+        id: "doc-build-1",
+        name: "Pratik Shinde",
+        company: "Needs: Agreement to Sale",
+        email: "pratik.shinde@gmail.com",
+        phone: "+91 98765 43210",
+        accountType: "Individual",
+        kycStatus: "Verified",
+        isVip: false,
+        activeCount: 1,
+        closedCount: 0,
+        dueAmount: 15000,
+        docToBuild: "Agreement to Sale",
+        buildStatus: "Draft Preparation",
+        estimatedDuration: "5 Days",
+        buildTimeline: [
+          { stage: "Billing & Token", date: "15 Dec 2026", done: true, updatedBy: "Shilpa Khedkar" },
+          { stage: "Quotation Approved", date: "16 Dec 2026", done: true, updatedBy: "Tamanna Rohra" },
+          { stage: "Draft Preparation", date: "18 Dec 2026", done: false, current: true, updatedBy: "Manju Shamdasani" },
+          { stage: "Client Approval", date: "Est. 21 Dec 2026", done: false },
+          { stage: "Completed", date: "Est. 23 Dec 2026", done: false },
+        ],
+        uploadedDocs: [
+          { name: "Aadhaar_Pratik.pdf", size: "1.1 MB", uploadedAt: "15 Dec 2026" },
+          { name: "Token_Receipt.pdf", size: "420 KB", uploadedAt: "15 Dec 2026" },
+          { name: "Draft_Agreement_v1.docx", size: "890 KB", uploadedAt: "18 Dec 2026" },
+        ],
+        primaryCase: cases[0],
+      },
+      {
+        id: "doc-build-2",
+        name: "Amruta Sawant",
+        company: "Needs: Deed of Conveyance",
+        email: "amruta.sawant@gmail.com",
+        phone: "+91 87654 32109",
+        accountType: "Corporate",
+        kycStatus: "Verified",
+        isVip: true,
+        activeCount: 2,
+        closedCount: 1,
+        dueAmount: 25000,
+        docToBuild: "Deed of Conveyance",
+        buildStatus: "In Review",
+        estimatedDuration: "2 Weeks",
+        buildTimeline: [
+          { stage: "Billing & Token", date: "08 Dec 2026", done: true, updatedBy: "Shilpa Khedkar" },
+          { stage: "Quotation Approved", date: "10 Dec 2026", done: true, updatedBy: "Prashant Gosavi" },
+          { stage: "Draft Preparation", date: "14 Dec 2026", done: true, updatedBy: "Payal Nagrani" },
+          { stage: "In Review", date: "18 Dec 2026", done: false, current: true, updatedBy: "Vaibhav Wable" },
+          { stage: "Completed", date: "Est. 22 Dec 2026", done: false },
+        ],
+        uploadedDocs: [
+          { name: "Original_Sale_Deed.pdf", size: "3.2 MB", uploadedAt: "08 Dec 2026" },
+          { name: "Index_II_Copy.pdf", size: "1.4 MB", uploadedAt: "10 Dec 2026" },
+          { name: "Conveyance_Draft_v2.pdf", size: "2.1 MB", uploadedAt: "18 Dec 2026" },
+        ],
+        primaryCase: cases[0],
+      },
+      {
+        id: "doc-build-3",
+        name: "Deepak Patil",
+        company: "Needs: Development Agreement",
+        email: "deepak.patil@gmail.com",
+        phone: "+91 97654 32100",
+        accountType: "VIP Retainer",
+        kycStatus: "Pending KYC",
+        isVip: true,
+        activeCount: 3,
+        closedCount: 0,
+        dueAmount: 40000,
+        docToBuild: "Development Agreement",
+        holdStatus: "Hold by Client",
+        buildStatus: "Hold by Client",
+        estimatedDuration: "1 Month",
+        buildTimeline: [
+          { stage: "Billing & Token", date: "12 Dec 2026", done: true, updatedBy: "Shilpa Khedkar" },
+          { stage: "Quotation", date: "17 Dec 2026", done: false, current: true, updatedBy: "Pawan Deshmukh" },
+          { stage: "Draft Preparation", date: "Est. 26 Dec 2026", done: false },
+          { stage: "Client Approval", date: "Est. 05 Jan 2027", done: false },
+          { stage: "Completed", date: "Est. 12 Jan 2027", done: false },
+        ],
+        uploadedDocs: [
+          { name: "7_12_Extract.pdf", size: "1.8 MB", uploadedAt: "12 Dec 2026" },
+          { name: "Quotation_Sheet.pdf", size: "540 KB", uploadedAt: "17 Dec 2026" },
+        ],
+        primaryCase: cases[0],
+      },
+    ];
+
+    docBuildClients.forEach((dc) => {
+      const key = dc.name.trim().toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          ...dc,
+          isVip:
+            vipOverrides[key] !== undefined ? vipOverrides[key] : dc.isVip,
         });
       }
     });
@@ -315,7 +444,13 @@ export default function ClientsPage() {
           {filteredClients.map((client) => (
             <div
               key={client.id}
-              onClick={() => setSelectedCase(client.primaryCase)}
+              onClick={() => {
+                if (client.docToBuild) {
+                  setSelectedDocClient(client);
+                } else {
+                  setSelectedCase(client.primaryCase);
+                }
+              }}
               className="cursor-pointer rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-5 shadow-xs transition hover:border-amber-300 hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-3">
@@ -359,6 +494,22 @@ export default function ClientsPage() {
                 >
                   {client.kycStatus}
                 </span>
+                {client.docToBuild && (
+                  <span className="rounded-full bg-[#FAF7F0] border border-[#D99B26]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#B47B14]">
+                    Build: {client.docToBuild}
+                  </span>
+                )}
+                {client.holdStatus && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      client.holdStatus === "Hold by Client"
+                        ? "bg-rose-50 text-rose-700"
+                        : "bg-orange-50 text-orange-700"
+                    }`}
+                  >
+                    {client.holdStatus}
+                  </span>
+                )}
               </div>
 
               <div className="mt-4 grid grid-cols-3 border-t border-slate-100 pt-3.5 text-center">
@@ -460,6 +611,202 @@ export default function ClientsPage() {
       {filteredClients.length === 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl py-12 text-center text-sm text-slate-500">
           No clients match the current filter.
+        </div>
+      )}
+
+      {/* Document Build Details Dialog */}
+      {selectedDocClient && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setSelectedDocClient(null)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 bg-[#FAF7F0] px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-sm font-bold text-white">
+                  {getInitials(selectedDocClient.name)}
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#14243B]">
+                    {selectedDocClient.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {selectedDocClient.phone} • {selectedDocClient.email}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDocClient(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Tabs: Info | Uploaded Documents | Timeline */}
+            <div className="flex border-b border-slate-200 bg-slate-50/70 px-6 text-xs font-semibold">
+              {(["Info", "Uploaded Documents", "Timeline"] as const).map(
+                (tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setDocDialogTab(tab)}
+                    className={`mr-5 border-b-2 py-3 transition ${
+                      docDialogTab === tab
+                        ? "border-[#CA8E1F] text-[#14243B]"
+                        : "border-transparent text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                )
+              )}
+            </div>
+
+            <div className="space-y-4 p-6">
+              {docDialogTab === "Info" && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <span className="text-slate-400 block">Document to Build</span>
+                    <span className="mt-0.5 inline-flex items-center gap-1 font-bold text-[#14243B]">
+                      <FileText className="h-3.5 w-3.5 text-[#B47B14]" />
+                      {selectedDocClient.docToBuild}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <span className="text-slate-400 block">Current Status</span>
+                    <select
+                      value={
+                        docStatusOverrides[selectedDocClient.id] ??
+                        selectedDocClient.buildStatus ??
+                        "Draft Preparation"
+                      }
+                      onChange={(e) =>
+                        setDocStatusOverrides((prev) => ({
+                          ...prev,
+                          [selectedDocClient.id]: e.target.value,
+                        }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-[#D99B26]/40 bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#B47B14] outline-none focus:border-[#CA8E1F]"
+                    >
+                      <option value="Billing">Billing</option>
+                      <option value="Quotation">Quotation</option>
+                      <option value="Draft Preparation">Draft Preparation</option>
+                      <option value="Approval">Approval</option>
+                      <option value="In Review">In Review</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Hold">Hold</option>
+                      <option value="Hold by Client">Hold by Client</option>
+                    </select>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <span className="text-slate-400 block">Est. Completion</span>
+                    <span className="mt-0.5 inline-flex items-center gap-1 font-bold text-[#14243B]">
+                      <Clock className="h-3.5 w-3.5 text-[#B47B14]" />
+                      {selectedDocClient.estimatedDuration}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <span className="text-slate-400 block">Account &amp; KYC</span>
+                    <span className="mt-0.5 font-bold text-[#14243B]">
+                      {selectedDocClient.accountType} •{" "}
+                      {selectedDocClient.kycStatus}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {docDialogTab === "Uploaded Documents" && (
+                <div className="space-y-2.5">
+                  {selectedDocClient.uploadedDocs?.map((doc) => (
+                    <div
+                      key={doc.name}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <FileText className="h-4 w-4 text-[#B47B14]" />
+                        <div>
+                          <div className="font-bold text-[#14243B]">
+                            {doc.name}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {doc.size} • Uploaded {doc.uploadedAt}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        Uploaded
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {docDialogTab === "Timeline" && (
+                <div>
+                  <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Document Build Timeline
+                  </h4>
+                  <div className="space-y-3">
+                    {selectedDocClient.buildTimeline?.map((step, idx) => (
+                      <div key={step.stage} className="flex items-start gap-3">
+                        <div className="flex flex-col items-center">
+                          <div
+                            className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                              step.done
+                                ? "bg-emerald-500 text-white"
+                                : step.current
+                                ? "bg-[#CA8E1F] text-white ring-4 ring-[#CA8E1F]/20"
+                                : "bg-slate-200 text-slate-500"
+                            }`}
+                          >
+                            {step.done ? (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            ) : (
+                              idx + 1
+                            )}
+                          </div>
+                          {idx <
+                            (selectedDocClient.buildTimeline?.length ?? 0) -
+                              1 && <div className="h-6 w-0.5 bg-slate-200" />}
+                        </div>
+                        <div className="flex flex-1 items-start justify-between pt-0.5 text-xs">
+                          <div>
+                            <div
+                              className={`font-semibold ${
+                                step.current
+                                  ? "text-[#B47B14]"
+                                  : step.done
+                                  ? "text-[#14243B]"
+                                  : "text-slate-400"
+                              }`}
+                            >
+                              {step.stage}
+                            </div>
+                            {step.updatedBy && (
+                              <div className="text-[11px] text-slate-500">
+                                Updated by:{" "}
+                                <span className="font-semibold text-[#14243B]">
+                                  {step.updatedBy}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-slate-500">
+                            {step.date}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
