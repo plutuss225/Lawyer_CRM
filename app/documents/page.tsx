@@ -243,7 +243,7 @@ export default function DocumentsPage() {
     <div className="space-y-5">
       {/* Top KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-4 shadow-xs">
+        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-4 shadow-xs">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
             <Folder className="h-6 w-6" />
           </div>
@@ -257,7 +257,7 @@ export default function DocumentsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-4 shadow-xs">
+        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-4 shadow-xs">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
             <FileText className="h-6 w-6" />
           </div>
@@ -269,7 +269,7 @@ export default function DocumentsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-4 shadow-xs">
+        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-4 shadow-xs">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
             <ImageIcon className="h-6 w-6" />
           </div>
@@ -283,7 +283,7 @@ export default function DocumentsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-4 shadow-xs">
+        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-4 shadow-xs">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
             <Database className="h-6 w-6" />
           </div>
@@ -307,7 +307,7 @@ export default function DocumentsPage() {
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                   isActive
                     ? "bg-[#14243B] text-white shadow-xs"
-                    : "border border-slate-200 bg-white/45 backdrop-blur-2xl text-slate-700 hover:bg-slate-50"
+                    : "border border-slate-200 bg-white/65 backdrop-blur-2xl text-slate-700 hover:bg-slate-50"
                 }`}
               >
                 {tab.icon}
@@ -319,7 +319,7 @@ export default function DocumentsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {showSearchInput ? (
-            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-2.5 py-1.5 text-xs">
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-2.5 py-1.5 text-xs">
               <Search className="h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
@@ -344,7 +344,7 @@ export default function DocumentsPage() {
             <button
               type="button"
               onClick={() => setShowSearchInput(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Search className="h-3.5 w-3.5 text-slate-500" />
               Search
@@ -358,7 +358,7 @@ export default function DocumentsPage() {
                 prev === "All Documents" ? "Court Filings" : "All Documents"
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Filter className="h-3.5 w-3.5 text-slate-500" />
             Quick Filter
@@ -367,7 +367,7 @@ export default function DocumentsPage() {
           <button
             type="button"
             disabled={selectedIds.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-slate-500" />
             Download Selected
@@ -377,7 +377,7 @@ export default function DocumentsPage() {
             type="button"
             disabled={selectedIds.length === 0}
             onClick={() => setSelectedIds([])}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white/45 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white/65 backdrop-blur-2xl px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete
@@ -391,7 +391,7 @@ export default function DocumentsPage() {
         <div
           className={`${
             previewDoc ? "lg:col-span-8" : "lg:col-span-12"
-          } overflow-hidden rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl shadow-xs`}
+          } overflow-hidden rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl shadow-xs`}
         >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -468,14 +468,14 @@ export default function DocumentsPage() {
                               setPreviewDocId(doc.id);
                               setCurrentPage(1);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Eye className="h-3.5 w-3.5 text-slate-500" />
                             View
                           </button>
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Download className="h-3.5 w-3.5 text-slate-500" />
                             Download
@@ -502,7 +502,7 @@ export default function DocumentsPage() {
 
         {/* Right: Document Preview Panel */}
         {previewDoc && (
-          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-4 shadow-xs lg:col-span-4">
+          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-4 shadow-xs lg:col-span-4">
             {/* Preview Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-[#14243B]">
@@ -534,28 +534,28 @@ export default function DocumentsPage() {
             <div className="mt-3 grid grid-cols-4 gap-1.5">
               <button
                 type="button"
-                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3 w-3 text-slate-500" />
                 Download
               </button>
               <button
                 type="button"
-                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Share2 className="h-3 w-3 text-slate-500" />
                 Share
               </button>
               <button
                 type="button"
-                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Printer className="h-3 w-3 text-slate-500" />
                 Print
               </button>
               <button
                 type="button"
-                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Maximize2 className="h-3 w-3 text-slate-500" />
                 Full Screen
@@ -565,7 +565,7 @@ export default function DocumentsPage() {
             {/* Document Page Canvas */}
             <div className="mt-3 flex-1 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div
-                className="mx-auto rounded-lg border border-slate-200 bg-white/45 backdrop-blur-2xl p-5 text-center shadow-xs transition-transform"
+                className="mx-auto rounded-lg border border-slate-200 bg-white/65 backdrop-blur-2xl p-5 text-center shadow-xs transition-transform"
                 style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center" }}
               >
                 <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-[#14243B]">

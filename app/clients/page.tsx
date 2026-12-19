@@ -177,7 +177,7 @@ export default function ClientsPage() {
         <button
           type="button"
           onClick={() => setKpiFilter("all")}
-          className={`rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             kpiFilter === "all"
               ? "border-amber-300 ring-1 ring-amber-200"
               : "border-slate-200"
@@ -197,7 +197,7 @@ export default function ClientsPage() {
         <button
           type="button"
           onClick={() => setKpiFilter("vip")}
-          className={`rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             kpiFilter === "vip"
               ? "border-amber-300 ring-1 ring-amber-200"
               : "border-slate-200"
@@ -216,7 +216,7 @@ export default function ClientsPage() {
         <button
           type="button"
           onClick={() => setKpiFilter("pending_kyc")}
-          className={`rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             kpiFilter === "pending_kyc"
               ? "border-amber-300 ring-1 ring-amber-200"
               : "border-slate-200"
@@ -234,7 +234,7 @@ export default function ClientsPage() {
         <button
           type="button"
           onClick={() => setKpiFilter("dues")}
-          className={`rounded-2xl border bg-white/45 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`rounded-2xl border bg-white/65 backdrop-blur-2xl p-4 text-left shadow-xs transition hover:shadow-sm ${
             kpiFilter === "dues"
               ? "border-amber-300 ring-1 ring-amber-200"
               : "border-slate-200"
@@ -253,7 +253,7 @@ export default function ClientsPage() {
       </div>
 
       {/* Search, Sort & View Toggle Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-3 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-3 shadow-xs">
         <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -270,7 +270,7 @@ export default function ClientsPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="appearance-none rounded-xl border border-slate-200 bg-white/45 backdrop-blur-2xl py-2 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none hover:bg-slate-50"
+              className="appearance-none rounded-xl border border-slate-200 bg-white/65 backdrop-blur-2xl py-2 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none hover:bg-slate-50"
             >
               <option value="name_asc">Sort: Name (A-Z)</option>
               <option value="name_desc">Sort: Name (Z-A)</option>
@@ -316,7 +316,7 @@ export default function ClientsPage() {
             <div
               key={client.id}
               onClick={() => setSelectedCase(client.primaryCase)}
-              className="cursor-pointer rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl p-5 shadow-xs transition hover:border-amber-300 hover:shadow-md"
+              className="cursor-pointer rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-5 shadow-xs transition hover:border-amber-300 hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -389,7 +389,7 @@ export default function ClientsPage() {
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl shadow-xs">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl shadow-xs">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -458,7 +458,7 @@ export default function ClientsPage() {
       )}
 
       {filteredClients.length === 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white/45 backdrop-blur-2xl py-12 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl py-12 text-center text-sm text-slate-500">
           No clients match the current filter.
         </div>
       )}

@@ -41,7 +41,7 @@ export default function CasesPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium"
+            className="rounded-xl border border-slate-200 bg-white/65 backdrop-blur-2xl px-3 py-2 text-xs font-medium"
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
@@ -52,7 +52,7 @@ export default function CasesPage() {
           <select
             value={advocateFilter}
             onChange={(e) => setAdvocateFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium"
+            className="rounded-xl border border-slate-200 bg-white/65 backdrop-blur-2xl px-3 py-2 text-xs font-medium"
           >
             <option value="All">All Advocates</option>
             {advocates.map((a) => (
@@ -68,7 +68,7 @@ export default function CasesPage() {
         {filteredCases.map((c) => (
           <div
             key={c.id}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-[#B89B72] transition"
+            className="rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-5 shadow-xs hover:border-[#B89B72] transition"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
