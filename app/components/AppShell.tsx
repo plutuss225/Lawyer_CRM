@@ -82,6 +82,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const lastScrollY = useRef(0);
 
   useEffect(() => {
+    setServicesOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
     const handleScroll = () => {
       const currentY = window.scrollY;
       if (currentY > lastScrollY.current && currentY > 60) {
@@ -115,12 +119,48 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 app-responsive-bg"
       />
+      {/* Mobile Middle-Left Services Arrow Handle */}
+      {!servicesOpen && (
+        <button
+          type="button"
+          onClick={() => setServicesOpen(true)}
+          title="Open Services"
+          aria-label="Open Services"
+          className="sm:hidden fixed left-0 top-1/2 z-40 -translate-y-1/2 flex h-12 w-7 items-center justify-center rounded-r-2xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] text-white shadow-lg transition hover:w-8 active:scale-95"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      )}
+
+      {/* Mobile backdrop when Services drawer is open */}
+      {servicesOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setServicesOpen(false)}
+          className="sm:hidden fixed inset-0 z-30 bg-transparent"
+        />
+      )}
+
       {/* Left Sticky Services Sidebar */}
       <aside
-        className={`fixed left-0 top-1/2 z-30 -translate-y-1/2 hidden sm:flex flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${
-          servicesOpen ? "w-68 px-3" : "w-14 items-center px-1.5"
+        className={`fixed left-0 top-1/2 -translate-y-1/2 flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${
+          servicesOpen
+            ? "flex z-40 w-68 px-3"
+            : "hidden sm:flex z-30 w-14 items-center px-1.5"
         }`}
       >
+        {/* Mobile Middle Close Arrow Handle */}
+        {servicesOpen && (
+          <button
+            type="button"
+            onClick={() => setServicesOpen(false)}
+            title="Close Services"
+            aria-label="Close Services"
+            className="sm:hidden absolute -right-7 top-1/2 -translate-y-1/2 flex h-12 w-7 items-center justify-center rounded-r-2xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] text-white shadow-lg transition active:scale-95"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        )}
         {/* Top-left & bottom-left smooth outward-curving fillets */}
         <svg
           aria-hidden="true"
@@ -177,7 +217,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={service.label}
                   href={service.href}
-                  onClick={() => setActiveService(service.label)}
+                  onClick={() => {
+                    setActiveService(service.label);
+                    setServicesOpen(false);
+                  }}
                   title={service.label}
                   className={itemClassName}
                 >
@@ -193,7 +236,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 key={service.label}
                 type="button"
-                onClick={() => setActiveService(service.label)}
+                onClick={() => {
+                  setActiveService(service.label);
+                  setServicesOpen(false);
+                }}
                 title={service.label}
                 className={itemClassName}
               >
@@ -271,13 +317,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/profile"
               title="My Profile"
-              className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition ${
+              className={`hidden sm:flex h-9 w-9 overflow-hidden rounded-full border-2 transition ${
                 pathname === "/profile"
-                  ? "bg-gradient-to-r from-[#B47B14] to-[#D99B26] text-white ring-2 ring-[#D99B26]/40"
-                  : "bg-[#14243B] text-white hover:bg-[#B47B14]"
+                  ? "border-[#D99B26] ring-2 ring-[#D99B26]/40"
+                  : "border-[#D99B26]/70 hover:border-[#B47B14]"
               }`}
             >
-              RK
+              <img
+                src="/images/adv-1.jpg"
+                alt="Adv. Rajesh Kumar"
+                className="h-full w-full object-cover object-top"
+              />
             </Link>
           </div>
         </header>
@@ -346,8 +396,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 transition hover:bg-white/10"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#B89B72] text-xs font-bold text-[#14243B]">
-                    RK
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#D99B26]/80">
+                    <img
+                      src="/images/adv-1.jpg"
+                      alt="Adv. Rajesh Kumar"
+                      className="h-full w-full object-cover object-top"
+                    />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-white">

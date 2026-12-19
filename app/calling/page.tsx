@@ -25,6 +25,7 @@ import {
   Plus,
   ListFilter,
   PhoneOff,
+  Eye,
 } from "lucide-react";
 
 type CallStatus =
@@ -860,14 +861,15 @@ export default function CallingPage() {
                   <th className="px-3 py-3">Phone</th>
                   <th className="px-3 py-3">Call Date &amp; Time</th>
                   <th className="px-3 py-3">Status</th>
-                  <th className="py-3 pl-3 pr-5">Next Follow-Up</th>
+                  <th className="px-3 py-3">Next Follow-Up</th>
+                  <th className="py-3 pl-3 pr-5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/70 text-sm">
                 {paginatedLeads.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-5 py-10 text-center text-sm text-slate-500"
                     >
                       No call leads match your current filter.
@@ -923,10 +925,35 @@ export default function CallingPage() {
                           </span>
                         </td>
 
-                        <td className="py-3 pl-3 pr-5 text-xs font-medium text-slate-600 whitespace-nowrap">
+                        <td className="px-3 py-3 text-xs font-medium text-slate-600 whitespace-nowrap">
                           {lead.nextActionSub
                             ? lead.nextActionSub.replace(/[()]/g, "")
                             : lead.nextAction}
+                        </td>
+
+                        <td
+                          className="py-3 pl-3 pr-5 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={(e) => handleCallLead(e, lead)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:brightness-105"
+                            >
+                              <Phone className="h-3.5 w-3.5" />
+                              Call
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openLeadModal(lead.id, "details")}
+                              title="View Lead Details"
+                              aria-label={`View ${lead.name}`}
+                              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#14243B] transition hover:border-[#B47B14] hover:text-[#B47B14]"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
