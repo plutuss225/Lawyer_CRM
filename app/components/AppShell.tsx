@@ -22,6 +22,7 @@ import {
   Gavel,
   ShieldCheck,
   FolderKanban,
+  ArrowLeftRight,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -50,6 +51,7 @@ const NAV_ITEMS = [
   { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
   { href: "/approvals", label: "Approvals", icon: CheckCircle2 },
+  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/documents", label: "Documents", icon: DocumentsIcon },
   { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
 ];
@@ -236,7 +238,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <nav className="hidden md:flex items-center gap-1 rounded-2xl border border-[#E8DFCE]/60 bg-transparent p-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href;
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -310,7 +316,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <nav className="mt-4 space-y-1 px-3">
                   {NAV_ITEMS.map((item) => {
                     const Icon = item.icon;
-                    const isActive = pathname === item.href;
+                    const isActive =
+                      item.href === "/"
+                        ? pathname === "/"
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`);
                     return (
                       <Link
                         key={item.href}
