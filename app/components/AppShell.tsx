@@ -4,6 +4,17 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Phone,
+  Scale,
+  Building2,
+  Landmark,
+  FileSignature,
+  Briefcase,
+  HeartHandshake,
+  ChevronRight,
+  ChevronLeft,
+} from "lucide-react";
+import {
   ActsIcon,
   AdvocatesIcon,
   BellIcon,
@@ -33,9 +44,21 @@ const NAV_ITEMS = [
   { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
 ];
 
+const SERVICES_ITEMS = [
+  { label: "Calling", icon: Phone },
+  { label: "Civil Litigation", icon: Scale },
+  { label: "Property & Real Estate Laws", icon: Building2 },
+  { label: "Revenue Matter", icon: Landmark },
+  { label: "Stamp Duty & Documentation", icon: FileSignature },
+  { label: "Corporate & Commercial Advisory", icon: Briefcase },
+  { label: "Matrimonial Disputes", icon: HeartHandshake },
+];
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const [activeService, setActiveService] = useState(SERVICES_ITEMS[0].label);
   const [showNavbar, setShowNavbar] = useState(true);
   const lastScrollY = useRef(0);
 
@@ -74,6 +97,76 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         backgroundPosition: "center 10%",
       }}
     >
+      {/* Left Sticky Services Sidebar */}
+      <aside
+        className={`fixed left-0 top-1/2 z-30 -translate-y-1/2 hidden sm:flex flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-6 text-white shadow-xl transition-all duration-300 ${
+          servicesOpen ? "w-68 px-3.5" : "w-16 items-center px-2"
+        }`}
+      >
+        {/* Top-left & bottom-left smooth outward-curving fillets */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 32 32"
+          className="pointer-events-none absolute left-0 -top-8 h-8 w-8 text-[#B47B14]"
+          fill="currentColor"
+        >
+          <path d="M0 0 Q0 32 32 32 L0 32 Z" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 32 32"
+          className="pointer-events-none absolute left-0 -bottom-8 h-8 w-8 text-[#D99B26]"
+          fill="currentColor"
+        >
+          <path d="M0 32 Q0 0 32 0 L0 0 Z" />
+        </svg>
+        <button
+          type="button"
+          onClick={() => setServicesOpen((prev) => !prev)}
+          title={servicesOpen ? "Collapse Services" : "Expand Services"}
+          className={`mb-4 flex h-10 items-center justify-center rounded-2xl bg-white text-[#B47B14] shadow-sm transition hover:bg-[#FAF7F0] ${
+            servicesOpen ? "w-full justify-between px-3.5" : "w-10"
+          }`}
+        >
+          {servicesOpen && (
+            <span className="text-xs font-bold tracking-wide uppercase">
+              Services
+            </span>
+          )}
+          {servicesOpen ? (
+            <ChevronLeft className="h-5 w-5 shrink-0" />
+          ) : (
+            <ChevronRight className="h-5 w-5 shrink-0" />
+          )}
+        </button>
+
+        <div className="flex w-full flex-col gap-3">
+          {SERVICES_ITEMS.map((service) => {
+            const Icon = service.icon;
+            const isSelected = activeService === service.label;
+            return (
+              <button
+                key={service.label}
+                type="button"
+                onClick={() => setActiveService(service.label)}
+                title={service.label}
+                className={`flex items-center rounded-2xl py-3 text-left text-xs font-semibold transition ${
+                  servicesOpen ? "w-full gap-3 px-3.5" : "mx-auto w-11 justify-center"
+                } ${
+                  isSelected
+                    ? "bg-white/25 text-white shadow-xs"
+                    : "text-white/85 hover:bg-white/15 hover:text-white"
+                }`}
+              >
+                <Icon className="h-5.5 w-5.5 shrink-0" />
+                {servicesOpen && (
+                  <span className="truncate">{service.label}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </aside>
       {/* Main Content */}
       <div className="flex flex-1 flex-col min-w-0">
         <header
@@ -219,7 +312,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 space-y-6">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 sm:pl-18 space-y-6">{children}</main>
       </div>
 
       <AddClientCaseModal

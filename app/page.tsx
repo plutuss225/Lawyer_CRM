@@ -129,7 +129,7 @@ export default function DashboardPage() {
       <div className="animate-reveal-delay-1 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Link
           href="/clients"
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60"
         >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Total Clients</p>
@@ -148,7 +148,7 @@ export default function DashboardPage() {
         </Link>
         <Link
           href="/cases"
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50"
         >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Active Cases</p>
@@ -167,7 +167,7 @@ export default function DashboardPage() {
         </Link>
         <Link
           href="/cases"
-          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-400/50"
+          className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-400/50"
         >
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">Closed Cases</p>
@@ -184,7 +184,7 @@ export default function DashboardPage() {
             <span className="font-normal text-slate-400">vs last month</span>
           </p>
         </Link>
-        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60">
+        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/60">
           <div className="flex items-start justify-between gap-1">
             <p className="text-xs sm:text-sm font-medium text-slate-500">
               Outstanding Fees
@@ -206,7 +206,7 @@ export default function DashboardPage() {
       {/* Middle Grid */}
       <div className="animate-reveal-delay-2 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Case Overview Bar Chart */}
-        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-5 shadow-xs">
+        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-bold text-[#14243B]">
               Case Overview
@@ -249,7 +249,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Upcoming Hearings */}
-        <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-5 shadow-xs">
+        <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-bold text-[#14243B]">
               Upcoming Hearings
@@ -294,7 +294,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Calendar Widget */}
-        <div className="lg:col-span-3 rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-5 shadow-xs">
+        <div className="lg:col-span-3 rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-base font-bold text-[#14243B]">
               December 2026
@@ -340,7 +340,7 @@ export default function DashboardPage() {
 {/* Bottom Row: Case Status Donut + Revenue Trend Bar Chart */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Case Status Horizontal Bar Chart Card */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/50">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/50">
           <h3 className="text-base font-bold text-[#14243B] mb-4">
             Case Status
           </h3>
@@ -377,7 +377,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Revenue Trend Line Graph Card */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-xl p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/45 backdrop-blur-2xl p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#4B83E5]/50">
           <h3 className="text-base font-bold text-[#14243B] mb-4">
             Revenue Trend
           </h3>
