@@ -159,3 +159,34 @@ body {
 .animate-reveal-delay-3 {
   animation: fadeUpReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
 }
+
+.app-responsive-bg {
+  background-image: url("/images/app-bg-mobile.jpg");
+  background-position: center top;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) and (orientation: portrait) {
+  .app-responsive-bg {
+    background-image: url("/images/app-bg-tablet-vertical.jpg");
+    background-position: center top;
+    background-size: 100% 100%;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) and (orientation: landscape) {
+  .app-responsive-bg {
+    background-image: url("/images/app-bg-tablet.jpg");
+    background-position: center center;
+    background-size: 100% 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-responsive-bg {
+    background-image: url("/images/app-bg.jpg");
+    background-position: center 10%;
+    background-size: cover;
+  }
+}

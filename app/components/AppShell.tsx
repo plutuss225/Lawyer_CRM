@@ -23,6 +23,9 @@ import {
   ShieldCheck,
   FolderKanban,
   ArrowLeftRight,
+  Calendar,
+  ClipboardCheck,
+  User,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -81,6 +84,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const lastScrollY = useRef(0);
 
   useEffect(() => {
+    setServicesOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
     const handleScroll = () => {
       const currentY = window.scrollY;
       if (currentY > lastScrollY.current && currentY > 60) {
@@ -108,19 +115,54 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   } = useCRM();
 
   return (
-    <div
-      className="flex min-h-screen flex-col bg-[#FAF7F0] bg-cover bg-fixed text-[#1A2538]"
-      style={{
-        backgroundImage: "url('/images/app-bg.jpg')",
-        backgroundPosition: "center 10%",
-      }}
-    >
+    <div className="relative flex min-h-screen flex-col bg-[#FAF7F0] text-[#1A2538]">
+      {/* Viewport-sized Background (prevents over-zooming on tall mobile pages) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 app-responsive-bg"
+      />
+      {/* Mobile Middle-Left Services Arrow Handle */}
+      {!servicesOpen && (
+        <button
+          type="button"
+          onClick={() => setServicesOpen(true)}
+          title="Open Services"
+          aria-label="Open Services"
+          className="sm:hidden fixed left-0 top-1/2 z-40 -translate-y-1/2 flex h-12 w-7 items-center justify-center rounded-r-2xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] text-white shadow-lg transition hover:w-8 active:scale-95"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      )}
+
+      {/* Mobile backdrop when Services drawer is open */}
+      {servicesOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setServicesOpen(false)}
+          className="sm:hidden fixed inset-0 z-30 bg-transparent"
+        />
+      )}
+
       {/* Left Sticky Services Sidebar */}
       <aside
-        className={`fixed left-0 top-1/2 z-30 -translate-y-1/2 hidden sm:flex flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${
-          servicesOpen ? "w-68 px-3" : "w-14 items-center px-1.5"
+        className={`fixed left-0 top-1/2 -translate-y-1/2 flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${
+          servicesOpen
+            ? "flex z-40 w-68 px-3"
+            : "hidden sm:flex z-30 w-14 items-center px-1.5"
         }`}
       >
+        {/* Mobile Middle Close Arrow Handle */}
+        {servicesOpen && (
+          <button
+            type="button"
+            onClick={() => setServicesOpen(false)}
+            title="Close Services"
+            aria-label="Close Services"
+            className="sm:hidden absolute -right-7 top-1/2 -translate-y-1/2 flex h-12 w-7 items-center justify-center rounded-r-2xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] text-white shadow-lg transition active:scale-95"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        )}
         {/* Top-left & bottom-left smooth outward-curving fillets */}
         <svg
           aria-hidden="true"
@@ -177,7 +219,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={service.label}
                   href={service.href}
-                  onClick={() => setActiveService(service.label)}
+                  onClick={() => {
+                    setActiveService(service.label);
+                    setServicesOpen(false);
+                  }}
                   title={service.label}
                   className={itemClassName}
                 >
@@ -193,7 +238,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 key={service.label}
                 type="button"
-                onClick={() => setActiveService(service.label)}
+                onClick={() => {
+                  setActiveService(service.label);
+                  setServicesOpen(false);
+                }}
                 title={service.label}
                 className={itemClassName}
               >
@@ -207,7 +255,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       {/* Main Content */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className="relative z-10 flex flex-1 flex-col min-w-0">
         <header
           className={`sticky top-0 z-20 flex items-center justify-between gap-3 bg-transparent px-4 sm:px-6 py-3 transition-transform duration-300 ${
             showNavbar ? "translate-y-0" : "-translate-y-full"
@@ -272,9 +320,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <BellIcon className="w-5 h-5" />
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" />
             </button>
-            <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full bg-[#14243B] text-xs font-bold text-white">
-              RK
-            </div>
+            <Link
+              href="/profile"
+              title="My Profile"
+              className={`hidden sm:flex h-9 w-9 overflow-hidden rounded-full border-2 transition ${
+                pathname === "/profile"
+                  ? "border-[#D99B26] ring-2 ring-[#D99B26]/40"
+                  : "border-[#D99B26]/70 hover:border-[#B47B14]"
+              }`}
+            >
+              <img
+                src="/images/adv-1.jpg"
+                alt="Adv. Rajesh Kumar"
+                className="h-full w-full object-cover object-top"
+              />
+            </Link>
           </div>
         </header>
 
@@ -341,9 +401,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="border-t border-white/10 p-4">
-                <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#B89B72] text-xs font-bold text-[#14243B]">
-                    RK
+                <Link
+                  href="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 transition hover:bg-white/10"
+                >
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#D99B26]/80">
+                    <img
+                      src="/images/adv-1.jpg"
+                      alt="Adv. Rajesh Kumar"
+                      className="h-full w-full object-cover object-top"
+                    />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-white">
@@ -353,13 +421,88 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                       Managing Partner
                     </p>
                   </div>
-                </div>
+                </Link>
               </div>
             </aside>
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 sm:pl-18 space-y-6">{children}</main>
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-6 sm:pl-18 space-y-6">
+          {children}
+        </main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav
+          aria-label="Mobile Navigation"
+          className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#E8DFCE] bg-white/95 backdrop-blur-xl shadow-[0_-6px_24px_rgba(20,36,59,0.08)]"
+        >
+          <div className="relative grid grid-cols-5 items-center px-2 py-2">
+            {/* Left 1: Home */}
+            <Link
+              href="/"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
+                pathname === "/"
+                  ? "text-[#B47B14]"
+                  : "text-slate-500 hover:text-[#14243B]"
+              }`}
+            >
+              <Home className="h-5 w-5" />
+              <span>Home</span>
+            </Link>
+
+            {/* Left 2: Clients */}
+            <Link
+              href="/clients"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
+                pathname === "/clients"
+                  ? "text-[#B47B14]"
+                  : "text-slate-500 hover:text-[#14243B]"
+              }`}
+            >
+              <Users className="h-5 w-5" />
+              <span>Clients</span>
+            </Link>
+
+            {/* Center Floating Button: Calendar */}
+            <div className="flex justify-center">
+              <Link
+                href="/hearings"
+                aria-label="Calendar"
+                className={`-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-white shadow-lg ring-4 ring-[#FAF7F0] transition active:scale-95 ${
+                  pathname === "/hearings" ? "ring-[#D99B26]/40" : ""
+                }`}
+              >
+                <Calendar className="h-6 w-6" />
+              </Link>
+            </div>
+
+            {/* Right 1: Attendance */}
+            <Link
+              href="/attendance"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
+                pathname === "/attendance"
+                  ? "text-[#B47B14]"
+                  : "text-slate-500 hover:text-[#14243B]"
+              }`}
+            >
+              <ClipboardCheck className="h-5 w-5" />
+              <span>Attendance</span>
+            </Link>
+
+            {/* Right 2: Profile */}
+            <Link
+              href="/profile"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
+                pathname === "/profile"
+                  ? "text-[#B47B14]"
+                  : "text-slate-500 hover:text-[#14243B]"
+              }`}
+            >
+              <User className="h-5 w-5" />
+              <span>Profile</span>
+            </Link>
+          </div>
+        </nav>
       </div>
 
       <AddClientCaseModal
