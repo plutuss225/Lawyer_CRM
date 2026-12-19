@@ -13,6 +13,7 @@ import {
   HeartHandshake,
   ChevronRight,
   ChevronLeft,
+  MapPin,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -46,6 +47,7 @@ const NAV_ITEMS = [
 
 const SERVICES_ITEMS = [
   { label: "Calling", icon: Phone },
+  { label: "Client Visits", icon: MapPin, href: "/visits" },
   { label: "Civil Litigation", icon: Scale },
   { label: "Property & Real Estate Laws", icon: Building2 },
   { label: "Revenue Matter", icon: Landmark },
@@ -143,7 +145,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex w-full flex-col gap-3">
           {SERVICES_ITEMS.map((service) => {
             const Icon = service.icon;
-            const isSelected = activeService === service.label;
+            const isSelected =
+              "href" in service && service.href
+                ? pathname === service.href
+                : activeService === service.label;
+
+            if ("href" in service && service.href) {
+              return (
+                <Link
+                  key={service.label}
+                  href={service.href}
+                  title={service.label}
+                  className={`flex items-center rounded-2xl py-3 text-left text-xs font-semibold transition ${
+                    servicesOpen
+                      ? "w-full gap-3 px-3.5"
+                      : "mx-auto w-11 justify-center"
+                  } ${
+                    isSelected
+                      ? "bg-white/25 text-white shadow-xs"
+                      : "text-white/85 hover:bg-white/15 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-5.5 w-5.5 shrink-0" />
+                  {servicesOpen && (
+                    <span className="truncate">{service.label}</span>
+                  )}
+                </Link>
+              );
+            }
+
             return (
               <button
                 key={service.label}
