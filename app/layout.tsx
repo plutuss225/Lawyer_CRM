@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { CRMProvider } from "./context/CRMContext";
 import AppShell from "./components/AppShell";
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={cn("h-full antialiased", "font-sans", geist.variable)}>
       <body className="min-h-full flex flex-col bg-[#FAF7F0] text-[#1A2538] font-sans">
         <CRMProvider>
-          <AppShell>{children}</AppShell>
+          <Suspense fallback={null}>
+            <AppShell>{children}</AppShell>
+          </Suspense>
         </CRMProvider>
       </body>
     </html>

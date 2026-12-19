@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -176,7 +177,18 @@ export default function TransactionsPage() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+  const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuId && !showMethodMenu) return;
+    const handleOutsideClick = () => {
+      setOpenMenuId(null);
+      setShowMethodMenu(false);
+    };
+    document.addEventListener("click", handleOutsideClick);
+    return () => document.removeEventListener("click", handleOutsideClick);
+  }, [openMenuId, showMethodMenu]);
 
   // Record Transaction Form State
   const [formDescription, setFormDescription] = useState("");
@@ -658,7 +670,15 @@ export default function TransactionsPage() {
                   return (
                     <tr
                       key={tx.id}
-                      onClick={() => setSelectedTxId(tx.id)}
+                      onClick={() => {
+                        setSelectedTxId(tx.id);
+                        if (
+                          typeof window !== "undefined" &&
+                          window.innerWidth < 1024
+                        ) {
+                          setIsMobileDetailOpen(true);
+                        }
+                      }}
                       className={`cursor-pointer transition ${
                         isSelected
                           ? "bg-amber-50/50"
@@ -847,8 +867,8 @@ export default function TransactionsPage() {
           </div>
         </div>
 
-        {/* Right: Transaction Details Panel */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-xs backdrop-blur-2xl lg:col-span-4">
+        {/* Right: Transaction Details Panel (Desktop Only) */}
+        <div className="hidden lg:flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-xs backdrop-blur-2xl lg:col-span-4">
           {selectedTx ? (
             <div>
               <div className="flex items-center justify-between border-b border-slate-200/70 pb-3">
@@ -958,6 +978,138 @@ export default function TransactionsPage() {
           </button>
         </div>
       </div>
+
+      {/* Mobile-Only Transaction Details Popup */}
+      {isMobileDetailOpen &&
+        selectedTx &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="lg:hidden fixed inset-0 z-50 flex items-center justify-center bg-transparent backdrop-blur-[2px] p-4"
+            onClick={() => setIsMobileDetailOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-md max-h-[88vh] overflow-y-auto rounded-3xl border border-[#E8DFCE] bg-[#FAF7F0]/95 backdrop-blur-2xl p-5 shadow-2xl animate-reveal"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200/70 pb-3">
+                <h2 className="text-sm font-bold text-[#14243B]">
+                  Transaction Details
+                </h2>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileDetailOpen(false);
+                      setIsReceiptModalOpen(true);
+                    }}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-[#14243B]"
+                    title="Expand receipt"
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileDetailOpen(false)}
+                    aria-label="Close transaction details"
+                    className="rounded-xl border border-slate-200 bg-white/80 p-1.5 text-slate-500 hover:bg-white hover:text-[#14243B]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Status Banner */}
+              <div
+                className={`mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                  selectedTx.status === "Completed"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border-amber-200 bg-amber-50 text-amber-700"
+                }`}
+              >
+                {selectedTx.status === "Completed" ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    {selectedTx.type === "Income"
+                      ? "Payment Received"
+                      : "Expense Settled"}
+                  </>
+                ) : (
+                  <>
+                    <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                    Payment Pending
+                  </>
+                )}
+              </div>
+
+              {/* Summary Info */}
+              <div className="mt-4 flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-[#D9911A]">
+                  <Scale className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-[#14243B]">
+                    {selectedTx.description}
+                  </div>
+                  <div className="truncate text-xs text-slate-500">
+                    {selectedTx.clientName} • {selectedTx.caseCode}
+                  </div>
+                </div>
+              </div>
+
+              {/* Amount & Timestamp */}
+              <div className="mt-4 border-b border-slate-100 pb-4">
+                <div className="text-2xl font-bold text-[#14243B]">
+                  {formatINR(selectedTx.amount)}
+                </div>
+                <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                  <span>
+                    {selectedTx.date}, {selectedTx.time}
+                  </span>
+                </div>
+              </div>
+
+              {/* Key-Value Metadata */}
+              <div className="mt-4 space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <CreditCard className="h-3.5 w-3.5 text-slate-400" />
+                    Payment Method
+                  </span>
+                  <span className="font-semibold text-[#14243B]">
+                    {selectedTx.paymentMethod}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">Transaction ID</span>
+                  <span className="font-semibold text-[#14243B]">
+                    {selectedTx.transactionId}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">Remarks</span>
+                  <span className="font-semibold text-[#14243B]">
+                    {selectedTx.remarks}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileDetailOpen(false);
+                  setIsReceiptModalOpen(true);
+                }}
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#14243B] shadow-2xs transition hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5 text-slate-600" />
+                View Receipt
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Record Transaction Modal */}
       {isRecordModalOpen && (
