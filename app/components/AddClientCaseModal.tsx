@@ -47,6 +47,8 @@ export default function AddClientCaseModal({
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [clientEmail, setClientEmail] = useState("");
+  const [purpose, setPurpose] = useState<"case" | "document">("case");
+  const [documentToBuild, setDocumentToBuild] = useState("Agreement to Sale");
   const [caseTitle, setCaseTitle] = useState("");
   const [caseNumber, setCaseNumber] = useState("");
   const [court, setCourt] = useState("District Court");
@@ -198,6 +200,66 @@ export default function AddClientCaseModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6 p-6">
+          {/* Purpose Toggle: Case vs Build a Document */}
+          <div className="rounded-xl border border-[#E8DFCE] bg-[#FAF7F0] p-3">
+            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">
+              Client Purpose
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPurpose("case")}
+                className={`rounded-xl py-2 text-xs font-semibold transition ${
+                  purpose === "case"
+                    ? "bg-[#CA8E1F] text-white shadow-xs"
+                    : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                For a Case
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPurpose("document");
+                  if (!caseTitle) {
+                    setCaseTitle(`Document Build: ${documentToBuild}`);
+                  }
+                }}
+                className={`rounded-xl py-2 text-xs font-semibold transition ${
+                  purpose === "document"
+                    ? "bg-[#CA8E1F] text-white shadow-xs"
+                    : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                Build a Document
+              </button>
+            </div>
+            {purpose === "document" && (
+              <div className="mt-3">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Document to Build
+                </label>
+                <select
+                  value={documentToBuild}
+                  onChange={(e) => {
+                    setDocumentToBuild(e.target.value);
+                    setCaseTitle(`Document Build: ${e.target.value}`);
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#14243B] outline-none focus:border-[#CA8E1F]"
+                >
+                  <option>Agreement to Sale</option>
+                  <option>Deed of Conveyance</option>
+                  <option>Affidavit</option>
+                  <option>Gift Deed</option>
+                  <option>Will</option>
+                  <option>Lease Deed</option>
+                  <option>MOU</option>
+                  <option>Power of Attorney</option>
+                  <option>RERA Complaint</option>
+                </select>
+              </div>
+            )}
+          </div>
           {/* Client & Case Info */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -250,9 +312,13 @@ export default function AddClientCaseModal({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#14243B] focus:outline-none"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
-                Case Type
+            </div>
+            {purpose === "case" ? (
+              <>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
+                      Case Type
               </label>
               <select
                 value={caseType}
@@ -362,6 +428,61 @@ export default function AddClientCaseModal({
               </button>
             </div>
           </div>
+              </>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E8DFCE] bg-[#FAF7F0]/60 p-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
+                    Document Category
+                  </label>
+                  <select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none">
+                    <option>Real Estate Documents</option>
+                    <option>Legal Agreement &amp; Contracts</option>
+                    <option>Personal &amp; Family Documents</option>
+                    <option>Society &amp; Community Documents</option>
+                    <option>Notice &amp; Public Documents</option>
+                    <option>Court &amp; Legal Proceeding</option>
+                    <option>Financial &amp; Security Documents</option>
+                    <option>Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
+                    Initial Stage
+                  </label>
+                  <select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none">
+                    <option>Billing</option>
+                    <option>Quotation</option>
+                    <option>Draft Preparation</option>
+                    <option>Approval</option>
+                    <option>In Review</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
+                    Est. Completion
+                  </label>
+                  <input
+                    type="text"
+                    defaultValue="7 Days"
+                    placeholder="e.g. 5 Days, 2 Weeks"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
+                    Assigned Employee
+                  </label>
+                  <select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none">
+                    {advocates.map((adv) => (
+                      <option key={adv.id} value={adv.id}>
+                        {adv.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
 
           {/* Hearing & Proceedings */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
