@@ -17,6 +17,8 @@ import {
   ChevronLeft,
   ChevronRight,
   UploadCloud,
+  LayoutGrid,
+  List,
   FileText,
   Send,
   User,
@@ -399,6 +401,7 @@ export default function CallingPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [rightTab, setRightTab] = useState<RightTab>("details");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
   // Active call & toast state
   const [activeCallLead, setActiveCallLead] = useState<CallLead | null>(null);
@@ -506,6 +509,9 @@ export default function CallingPage() {
     e.stopPropagation();
     setSelectedLeadId(lead.id);
     setActiveCallLead(lead);
+    if (typeof window !== "undefined") {
+      window.location.href = `tel:${lead.mobile.replace(/\s+/g, "")}`;
+    }
     const nowLabel = "Just now";
     updateLead(lead.id, (prev) => ({
       ...prev,
@@ -849,11 +855,104 @@ export default function CallingPage() {
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               </div>
+
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white/80 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  className={`rounded-lg p-1.5 transition ${
+                    viewMode === "grid"
+                      ? "bg-[#CA8E1F] text-white"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                  title="Grid view"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  className={`rounded-lg p-1.5 transition ${
+                    viewMode === "list"
+                      ? "bg-[#CA8E1F] text-white"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                  title="List view"
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
+          {viewMode === "grid" ? (
+            <div className="grid grid-cols-1 gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-3">
+              {paginatedLeads.map((lead) => (
+                <div
+                  key={lead.id}
+                  onClick={() => setSelectedLeadId(lead.id)}
+                  className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white/75 p-4 shadow-2xs transition hover:border-[#CA8E1F]/60 hover:shadow-md"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="truncate text-sm font-bold text-[#14243B]">
+                        {lead.name}
+                      </h4>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {lead.mobile}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        lead.status === "Completed"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : lead.status === "Call Back" ||
+                            lead.status === "Pending"
+                          ? "bg-amber-50 text-amber-700"
+                          : lead.status === "Not Interested"
+                          ? "bg-rose-50 text-rose-700"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {lead.status}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>{lead.lastCalled}</span>
+                    <span className="font-medium text-[#B47B14]">
+                      {lead.nextActionSub
+                        ? lead.nextActionSub.replace(/[()]/g, "")
+                        : lead.nextAction}
+                    </span>
+                  </div>
+
+                  <div
+                    className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => handleCallLead(e, lead)}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#CA8E1F] py-1.5 text-xs font-semibold text-white hover:bg-[#B47B14]"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      Call
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLeadId(lead.id)}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white py-1.5 text-xs font-semibold text-slate-700 hover:border-[#CA8E1F]"
+                    >
+                      Details
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* Table */
+            <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -961,7 +1060,8 @@ export default function CallingPage() {
                 )}
               </tbody>
             </table>
-          </div>
+            </div>
+          )}
 
           {/* Pagination Footer */}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 px-5 py-3.5 text-xs text-slate-500">
