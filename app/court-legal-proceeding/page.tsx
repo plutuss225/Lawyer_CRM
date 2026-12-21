@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import DocumentClientDetailDialog, { DocBuildStage } from "../components/DocumentClientDetailDialog";
+import DocumentClientDetailDialog, { DocBuildStage, EditClientDialog, HoldReasonDialog } from "../components/DocumentClientDetailDialog";
 import {
   Search,
   Folder,
@@ -156,6 +156,9 @@ export default function CourtLegalProceedingPage() {
   const [activeStage, setActiveStage] = useState<BuildStage | "All">("All");
   const [clients, setClients] = useState<ClientDocCard[]>(CLIENTS_DATA);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [editingClient, setEditingClient] = useState<ClientDocCard | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [holdTarget, setHoldTarget] = useState<{ client: ClientDocCard; holdType: "Hold" | "Hold by Client" } | null>(null);
   const selectedClient = useMemo(() => clients.find((cl) => cl.id === selectedClientId) ?? null, [clients, selectedClientId]);
 
   const filteredCategories = useMemo(() => {
@@ -270,7 +273,7 @@ export default function CourtLegalProceedingPage() {
                 <Folder className="h-3.5 w-3.5 shrink-0 text-[#CA8E1F]" />
                 <span className="truncate">ALL DOCUMENTS</span>
               </span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              <span className="ml-auto flex items-center gap-1"><span className="rounded-full bg-[#CA8E1F]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#B47B14]">{clients.length}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></span>
             </button>
             {filteredCategories.map((cat) => {
               const isSelected = selectedCategory === cat;
@@ -291,7 +294,7 @@ export default function CourtLegalProceedingPage() {
                     <Folder className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     <span className="truncate">{cat}</span>
                   </span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <span className="ml-auto flex items-center gap-1"><span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{clients.filter((cl) => cl.docCategory === cat).length}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></span>
                 </button>
               );
             })}
@@ -367,8 +370,7 @@ export default function CourtLegalProceedingPage() {
                 );
                 return (
                   <div
-                    key={client.id}
-                    className="rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-2xl p-4 shadow-xs transition hover:border-[#CA8E1F]/60 hover:shadow-md"
+                    key={client.id} onClick={() => setSelectedClientId(client.id)} className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-2xl p-4 shadow-xs transition hover:border-[#CA8E1F]/60 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
@@ -412,7 +414,7 @@ export default function CourtLegalProceedingPage() {
                         | Created: {client.createdAt}
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           onClick={() => setSelectedClientId(client.id)}
@@ -421,20 +423,8 @@ export default function CourtLegalProceedingPage() {
                           <Eye className="h-3 w-3 text-[#B47B14]" />
                           View
                         </button>
-                        <button
-                          type="button"
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-[#CA8E1F]"
-                          title="Edit"
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-[#CA8E1F]"
-                          title="More"
-                        >
-                          <MoreVertical className="h-3 w-3" />
-                        </button>
+                        <button type="button" onClick={() => setEditingClient(client)} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-[#CA8E1F]" title="Edit"><Pencil className="h-3 w-3" /></button>
+                        <div className="relative"><button type="button" onClick={() => setOpenMenuId(openMenuId === client.id ? null : client.id)} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-[#CA8E1F]" title="More"><MoreVertical className="h-3 w-3" /></button>{openMenuId === client.id && (<div className="absolute right-0 bottom-8 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg text-xs"><button type="button" onClick={() => { const flow: BuildStage[] = ["Billing","Quotation","Draft Preparation","Approval","In Review","Completed"]; const idx = flow.indexOf(client.stage); const next = idx === -1 ? "Draft Preparation" : flow[Math.min(flow.length - 1, idx + 1)]; setClients((prev) => prev.map((cl) => (cl.id === client.id ? { ...cl, stage: next } : cl))); setOpenMenuId(null); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left font-semibold text-[#14243B] hover:bg-[#FAF7F0]">Move to Next Stage</button><button type="button" onClick={() => { setHoldTarget({ client, holdType: "Hold" }); setOpenMenuId(null); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left font-semibold text-orange-700 hover:bg-orange-50">Hold</button><button type="button" onClick={() => { setHoldTarget({ client, holdType: "Hold by Client" }); setOpenMenuId(null); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left font-semibold text-rose-700 hover:bg-rose-50">Hold by Client</button></div>)}</div>
                       </div>
                     </div>
                   </div>
@@ -455,7 +445,12 @@ export default function CourtLegalProceedingPage() {
         onClose={() => setSelectedClientId(null)}
         onAdvanceStage={(id, nextStage) => setClients((prev) => prev.map((cl) => (cl.id === id ? { ...cl, stage: nextStage as BuildStage } : cl)))}
       />
+      <EditClientDialog client={editingClient} categories={COURT_DOC_CATEGORIES} onClose={() => setEditingClient(null)} onSave={(updated) => setClients((prev) => prev.map((cl) => (cl.id === updated.id ? { ...cl, ...updated, stage: updated.stage as BuildStage } : cl)))} />
+      <HoldReasonDialog target={holdTarget} onClose={() => setHoldTarget(null)} onConfirm={(id, holdType, reason, heldFromStage) => setClients((prev) => prev.map((cl) => (cl.id === id ? { ...cl, stage: holdType, holdReason: reason, heldFromStage } : cl)))} />
     </div>
   );
 }
+
+
+
 

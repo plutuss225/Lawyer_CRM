@@ -1433,6 +1433,26 @@ export default function CallingPage() {
                     </div>
                   )}
 
+                  {/* Quick Redirect Buttons: Schedule a Visit & Upload Document */}
+                  <div className="grid grid-cols-2 gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setRightTab("visit")}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#CA8E1F] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#B47B14]"
+                    >
+                      <Calendar className="h-3.5 w-3.5" />
+                      Schedule a Visit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightTab("documents")}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#CA8E1F] bg-[#FAF7F0] px-3 py-2 text-xs font-semibold text-[#B47B14] transition hover:bg-[#CA8E1F]/10"
+                    >
+                      <UploadCloud className="h-3.5 w-3.5" />
+                      Upload Document
+                    </button>
+                  </div>
+
                   <div className="pt-1">
                     <button
                       type="button"

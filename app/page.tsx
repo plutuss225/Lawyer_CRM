@@ -203,6 +203,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
+
+
       {/* Middle Grid */}
       <div className="animate-reveal-delay-2 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Case Overview Bar Chart */}
@@ -335,6 +337,75 @@ export default function DashboardPage() {
               );
             })}
           </div>
+        </div>
+      </div>
+
+            {/* Stalled Documents Alert (15+ Days in Same Stage) */}
+      <div className="animate-reveal-delay-1 rounded-2xl border border-amber-300/70 bg-amber-50/75 backdrop-blur-2xl p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white text-xs font-bold">
+              !
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-[#14243B]">
+                Stage Delay Alerts (15+ Days in Same Stage)
+              </h3>
+              <p className="text-[11px] text-slate-600">
+                Documents that have not progressed for 15 or more days
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/real-estate-documents"
+            className="text-xs font-semibold text-[#B47B14] hover:underline"
+          >
+            Review Documents →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+          {[
+            {
+              client: "Pratik Shinde",
+              doc: "AGREEMENT TO SALE",
+              stage: "Billing",
+              days: 18,
+              href: "/real-estate-documents",
+            },
+            {
+              client: "Meena Joshi",
+              doc: "GIFT DEED",
+              stage: "Hold by Client",
+              days: 21,
+              href: "/real-estate-documents",
+            },
+            {
+              client: "Anjali Bhosale",
+              doc: "RERA COMPLAINT",
+              stage: "Hold by Client",
+              days: 18,
+              href: "/legal-agreements",
+            },
+          ].map((item) => (
+            <Link
+              key={`${item.client}-${item.doc}`}
+              href={item.href}
+              className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-white/80 p-3 text-xs transition hover:border-[#CA8E1F]"
+            >
+              <div className="min-w-0">
+                <div className="truncate font-bold text-[#14243B]">
+                  {item.client}
+                </div>
+                <div className="truncate text-[11px] text-slate-500">
+                  {item.doc} • {item.stage}
+                </div>
+              </div>
+              <span className="ml-2 shrink-0 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                {item.days}d
+              </span>
+            </Link>
+          ))}
         </div>
       </div>
 {/* Bottom Row: Case Status Donut + Revenue Trend Bar Chart */}
