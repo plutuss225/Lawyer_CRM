@@ -1456,11 +1456,13 @@ export default function CallingPage() {
                   <div className="pt-1">
                     <button
                       type="button"
-                      onClick={() => setRightTab("visit")}
+                      onClick={() => {
+                        handleSaveNote();
+                        showToast(`Saved details for ${selectedLead.name}`);
+                      }}
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-105"
                     >
-                      <span>Next</span>
-                      <ChevronRight className="h-4 w-4" />
+                      <span>Save</span>
                     </button>
                   </div>
                 </div>
