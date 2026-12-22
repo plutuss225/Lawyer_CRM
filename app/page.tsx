@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import DocumentClientDetailDialog, {
+  DocClientItem,
+  DocBuildStage,
+} from "./components/DocumentClientDetailDialog";
 import {
   Bar,
   BarChart,
@@ -63,6 +67,8 @@ const REVENUE_DATA = [
 
 export default function DashboardPage() {
   const { cases, setSelectedCase, setIsAddModalOpen, getAdvocateName } = useCRM();
+  const [selectedAlertClient, setSelectedAlertClient] =
+    useState<DocClientItem | null>(null);
 
   const stats = useMemo(() => {
     const activeCount = cases.filter((c) => c.currentStatus !== "Closed").length;
@@ -367,44 +373,57 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
           {[
             {
-              client: "Pratik Shinde",
-              doc: "AGREEMENT TO SALE",
-              stage: "Billing",
+              id: "alert-1",
+              name: "Pratik Shinde",
+              initials: "PS",
+              phone: "+91 98765 43210",
+              email: "pratik.shinde@gmail.com",
+              docCategory: "AGREEMENT TO SALE",
+              stage: "Billing" as DocBuildStage,
+              createdAt: "02 Dec 2026",
               days: 18,
-              href: "/real-estate-documents",
             },
             {
-              client: "Meena Joshi",
-              doc: "GIFT DEED",
-              stage: "Hold by Client",
+              id: "alert-2",
+              name: "Meena Joshi",
+              initials: "MJ",
+              phone: "+91 91234 56780",
+              email: "meena.joshi@gmail.com",
+              docCategory: "GIFT DEED",
+              stage: "Hold by Client" as DocBuildStage,
+              createdAt: "29 Nov 2026",
               days: 21,
-              href: "/real-estate-documents",
             },
             {
-              client: "Anjali Bhosale",
-              doc: "RERA COMPLAINT",
-              stage: "Hold by Client",
+              id: "alert-3",
+              name: "Anjali Bhosale",
+              initials: "AB",
+              phone: "+91 98111 22446",
+              email: "anjali.bhosale@gmail.com",
+              docCategory: "RERA COMPLAINT",
+              stage: "Hold by Client" as DocBuildStage,
+              createdAt: "02 Dec 2026",
               days: 18,
-              href: "/legal-agreements",
             },
           ].map((item) => (
-            <Link
-              key={`${item.client}-${item.doc}`}
-              href={item.href}
-              className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-white/80 p-3 text-xs transition hover:border-[#CA8E1F]"
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelectedAlertClient(item)}
+              className="flex w-full items-center justify-between rounded-xl border border-amber-200/80 bg-white/80 p-3 text-left text-xs transition hover:border-[#CA8E1F]"
             >
               <div className="min-w-0">
                 <div className="truncate font-bold text-[#14243B]">
-                  {item.client}
+                  {item.name}
                 </div>
                 <div className="truncate text-[11px] text-slate-500">
-                  {item.doc} • {item.stage}
+                  {item.docCategory} • {item.stage}
                 </div>
               </div>
               <span className="ml-2 shrink-0 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
                 {item.days}d
               </span>
-            </Link>
+            </button>
           ))}
         </div>
       </div>
@@ -483,6 +502,15 @@ export default function DashboardPage() {
         </div>
       </div>
       
+      <DocumentClientDetailDialog
+        client={selectedAlertClient}
+        onClose={() => setSelectedAlertClient(null)}
+        onAdvanceStage={(_id, nextStage) =>
+          setSelectedAlertClient((prev) =>
+            prev ? { ...prev, stage: nextStage } : null
+          )
+        }
+      />
     </>
   );
 }
