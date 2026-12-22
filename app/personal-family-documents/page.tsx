@@ -336,7 +336,6 @@ export default function PersonalFamilyDocumentsPage() {
         </div>
 
         {/* Right Area: Connected Folder Tabs + Content Box */}
-        </div>
         <div className="lg:col-span-9">
           <div className="flex flex-wrap items-end gap-1 rounded-t-2xl bg-slate-100/75 px-2 pt-2 backdrop-blur-md">
             {STAGE_TABS.map((tab) => {
@@ -474,7 +473,6 @@ export default function PersonalFamilyDocumentsPage() {
             </div>
           </div>
         </div>
-      </div>
 
       {/* Client Details Dialog */}
       <DocumentClientDetailDialog
@@ -487,6 +485,10 @@ export default function PersonalFamilyDocumentsPage() {
     </div>
   );
 }
+
+
+
+
 
 
 
