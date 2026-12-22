@@ -336,7 +336,6 @@ export default function LegalAgreementsPage() {
         </div>
 
         {/* Right Area: Connected Folder Tabs + Content Box */}
-        </div>
         <div className="lg:col-span-9">
           <div className="flex flex-wrap items-end gap-1 rounded-t-2xl bg-slate-100/75 px-2 pt-2 backdrop-blur-md">
             {STAGE_TABS.map((tab) => {
@@ -474,19 +473,17 @@ export default function LegalAgreementsPage() {
             </div>
           </div>
         </div>
-      </div>
 
       {/* Client Details Dialog */}
-      <DocumentClientDetailDialog
-        client={selectedClient}
-        onClose={() => setSelectedClientId(null)}
-        onAdvanceStage={(id, nextStage) => setClients((prev) => prev.map((cl) => (cl.id === id ? { ...cl, stage: nextStage as BuildStage } : cl)))}
-      />
-      <EditClientDialog client={editingClient} categories={AGREEMENT_CATEGORIES} onClose={() => setEditingClient(null)} onSave={(updated) => setClients((prev) => prev.map((cl) => (cl.id === updated.id ? { ...cl, ...updated, stage: updated.stage as BuildStage } : cl)))} />
-      <HoldReasonDialog target={holdTarget} onClose={() => setHoldTarget(null)} onConfirm={(id, holdType, reason, heldFromStage) => setClients((prev) => prev.map((cl) => (cl.id === id ? { ...cl, stage: holdType, holdReason: reason, heldFromStage } : cl)))} />
+      <><DocumentClientDetailDialog
+    client={selectedClient}
+    onClose={() => setSelectedClientId(null)}
+    onAdvanceStage={(id, nextStage) => setClients((prev) => prev.map((cl) => (cl.id === id ? { ...cl, stage: nextStage as BuildStage } : cl)))} /><EditClientDialog client={editingClient} categories={AGREEMENT_CATEGORIES} onClose={() => setEditingClient(null)} onSave={(updated) => setClients((prev) => prev.map((cl) => (cl.id === updated.id ? { ...cl, ...updated, stage: updated.stage as BuildStage } : cl)))} /><HoldReasonDialog target={holdTarget} onClose={() => setHoldTarget(null)} onConfirm={(id, holdType, reason, heldFromStage) => setClients((prev) => prev.map((cl) => (cl.id === id ? { ...cl, stage: holdType, holdReason: reason, heldFromStage } : cl)))} /></>
     </div>
   );
 }
+
+
 
 
 
