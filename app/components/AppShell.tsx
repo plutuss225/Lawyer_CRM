@@ -46,6 +46,7 @@ const NAV_ITEMS = [
   { href: "/clients", label: "Clients", icon: ClientsIcon },
   { href: "/cases", label: "Cases", icon: CasesIcon },
   { href: "/hearings", label: "Hearings & Calendar", icon: CalendarIcon },
+  { href: "/roles-permissions", label: "Roles & Permissions", icon: ShieldCheck },
   { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
   { href: "/approvals", label: "Approvals", icon: CheckCircle2 },
