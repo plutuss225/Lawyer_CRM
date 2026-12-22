@@ -161,6 +161,7 @@ export default function OtherDocumentsPage() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [editingClient, setEditingClient] = useState<ClientDocCard | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [mobileCatsOpen, setMobileCatsOpen] = useState(false);
   const [holdTarget, setHoldTarget] = useState<{ client: ClientDocCard; holdType: "Hold" | "Hold by Client" } | null>(null);
   const selectedClient = useMemo(() => clients.find((cl) => cl.id === selectedClientId) ?? null, [clients, selectedClientId]);
 
@@ -238,7 +239,7 @@ export default function OtherDocumentsPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="lg:col-span-3 rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-2xl p-4 shadow-xs h-fit">
-          <div className="flex items-center justify-between pb-3">
+          <button type="button" onClick={() => setMobileCatsOpen((prev) => !prev)} className="flex w-full items-center justify-between pb-3 lg:pointer-events-none">
             <div className="flex items-center gap-2">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#CA8E1F] text-white">
                 <FileText className="h-3.5 w-3.5" />
@@ -250,7 +251,7 @@ export default function OtherDocumentsPage() {
             <span className="text-[10px] font-semibold text-slate-400">
               {OTHER_DOC_CATEGORIES.length} Types
             </span>
-          </div>
+          <span className="ml-1 text-xs font-bold text-[#B47B14] lg:hidden"><ChevronRight className={`h-4 w-4 transition-transform ${mobileCatsOpen ? "-rotate-90" : "rotate-90"}`} /></span></button><div className={mobileCatsOpen ? "block lg:block" : "hidden lg:block"}>
 
           <div className="relative mb-3">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -266,7 +267,7 @@ export default function OtherDocumentsPage() {
           <div className="space-y-0.5">
             <button
               type="button"
-              onClick={() => setSelectedCategory("All")}
+              onClick={() => { setSelectedCategory("All"); setMobileCatsOpen(false); }}
               className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-bold transition ${
                 selectedCategory === "All"
                   ? "bg-[#CA8E1F]/15 text-[#B47B14]"
@@ -285,9 +286,7 @@ export default function OtherDocumentsPage() {
                 <button
                   key={cat}
                   type="button"
-                  onClick={() =>
-                    setSelectedCategory(isSelected ? "All" : cat)
-                  }
+                  onClick={() => { setSelectedCategory(isSelected ? "All" : cat); setMobileCatsOpen(false); }}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-semibold transition ${
                     isSelected
                       ? "bg-[#CA8E1F]/15 text-[#B47B14]"
@@ -305,6 +304,7 @@ export default function OtherDocumentsPage() {
           </div>
         </div>
 
+        </div>
         <div className="lg:col-span-9">
           <div className="flex flex-wrap items-end gap-1 rounded-t-2xl bg-slate-100/75 px-2 pt-2 backdrop-blur-md">
             {STAGE_TABS.map((tab) => {
@@ -454,6 +454,11 @@ export default function OtherDocumentsPage() {
     </div>
   );
 }
+
+
+
+
+
 
 
 
