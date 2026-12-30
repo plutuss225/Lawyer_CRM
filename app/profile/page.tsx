@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   User,
   Mail,
   Phone,
@@ -21,6 +23,7 @@ import {
 type ProfileTab = "details" | "security" | "notifications";
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<ProfileTab>("details");
   const [avatarUrl, setAvatarUrl] = useState<string>("/images/adv-1.jpg");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -110,6 +113,15 @@ export default function ProfilePage() {
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-[#14243B] shadow-xs transition hover:border-[#B47B14] hover:bg-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back
+        </button>
       </div>
 
       {/* Profile Hero Card */}

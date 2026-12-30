@@ -21,6 +21,8 @@ import {
   ClipboardCheck,
   User,
   HeartHandshake,
+  Settings,
+  CalendarOff,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -49,10 +51,14 @@ const NAV_ITEMS = [
   { href: "/roles-permissions", label: "Roles & Permissions", icon: ShieldCheck },
   { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
+  { href: "/regularization", label: "Regularization", icon: ClipboardCheck },
+  { href: "/leave-management", label: "Leave Management", icon: CalendarOff },
+  { href: "/holidays-shifts", label: "Holidays & Shifts", icon: Calendar },
   { href: "/approvals", label: "Approvals", icon: CheckCircle2 },
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/documents", label: "Documents", icon: DocumentsIcon },
   { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
+  { href: "/office-settings", label: "Office Settings", icon: Settings },
 ];
 
 const SERVICES_ITEMS: Array<{
@@ -110,6 +116,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     addCase,
     updateCase,
   } = useCRM();
+
+  const hideAdminShell =
+    pathname?.startsWith("/employee") || pathname === "/profile";
+
+  if (hideAdminShell) {
+    return (
+      <div className="relative flex min-h-screen flex-col bg-[#FAF7F0] text-[#1A2538]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 app-responsive-bg"
+        />
+        <main className="relative z-10 flex-1 p-4 sm:p-6">{children}</main>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex min-h-screen flex-col bg-[#FAF7F0] text-[#1A2538]">
