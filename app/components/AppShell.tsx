@@ -24,6 +24,7 @@ import {
   Settings,
   CalendarOff,
   UserCheck,
+  ReceiptIndianRupee,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -49,6 +50,7 @@ import CaseDetailModal from "./CaseDetailModal";
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: DashboardIcon },
   { href: "/my-tasks", label: "My Tasks", icon: ClipboardCheck },
+  { href: "/expenses", label: "Expenses", icon: ReceiptIndianRupee },
   { href: "/member-dashboard", label: "Member Dashboard", icon: UserCheck },
   { href: "/clients", label: "Clients", icon: ClientsIcon },
   { href: "/cases", label: "Cases", icon: CasesIcon },
@@ -113,6 +115,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const employeeNavLabels = [
     "Dashboard",
     "My Tasks",
+    "Expenses",
     "Approvals",
     "Clients",
     "Cases",
@@ -128,7 +131,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     )
     : NAV_ITEMS.filter(
       (item) =>
-        item.href !== "/member-dashboard" && item.href !== "/my-tasks"
+        item.href !== "/member-dashboard" &&
+        item.href !== "/my-tasks" &&
+        item.href !== "/expenses"
     );
 
   const {

@@ -182,6 +182,36 @@ export interface MemberTaskItem {
   reassignmentReason?: string;
 }
 
+export type EmployeeExpenseCategory =
+  | "Stamp Duty"
+  | "Registration Fee"
+  | "Court Fee"
+  | "Notarization"
+  | "Travel & Field"
+  | "Other";
+
+export type EmployeeExpenseStatus = "Pending" | "Approved" | "Rejected";
+
+export interface EmployeeExpenseItem {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  team: TeamId;
+  clientName: string;
+  documentOrCaseRef: string;
+  category: EmployeeExpenseCategory;
+  amount: number;
+  paymentDate: string;
+  paymentMethod: string;
+  receiptRef?: string;
+  receiptFileName?: string;
+  receiptPreviewUrl?: string;
+  notes?: string;
+  status: EmployeeExpenseStatus;
+  reviewedBy?: string;
+  reviewRemarks?: string;
+}
+
 export interface ClientFeedbackItem {
   id: string;
   clientName: string;

@@ -14,6 +14,7 @@ import {
   INITIAL_CLIENT_FEEDBACK,
   INITIAL_COURT_DRAFTS,
   INITIAL_COURT_FILINGS,
+  INITIAL_EMPLOYEE_EXPENSES,
   INITIAL_EMPLOYEES,
   INITIAL_FINANCE_TRANSACTIONS,
   INITIAL_MEMBER_TASKS,
@@ -24,6 +25,8 @@ import {
   ClientFeedbackItem,
   CourtDraftItem,
   CourtFilingItem,
+  EmployeeExpenseCategory,
+  EmployeeExpenseItem,
   EmployeeProfile,
   FinanceTransactionItem,
   FinancialClearanceStatus,
@@ -51,6 +54,7 @@ interface MemberContextValue {
   financeTransactions: FinanceTransactionItem[];
   courtFilings: CourtFilingItem[];
   courtDrafts: CourtDraftItem[];
+  employeeExpenses: EmployeeExpenseItem[];
   hasPermission: (permission: MemberPermission) => boolean;
   createDraft: (docId: string, notes?: string) => void;
   uploadRevisedDraft: (docId: string, note: string) => void;
@@ -119,6 +123,23 @@ interface MemberContextValue {
   submitTaskForReview: (taskId: string) => void;
   requestTaskClarification: (taskId: string, question: string) => void;
   requestTaskReassignment: (taskId: string, reason: string) => void;
+  submitEmployeeExpense: (input: {
+    clientName: string;
+    documentOrCaseRef: string;
+    category: EmployeeExpenseCategory;
+    amount: number;
+    paymentDate: string;
+    paymentMethod: string;
+    receiptRef?: string;
+    receiptFileName?: string;
+    receiptPreviewUrl?: string;
+    notes?: string;
+  }) => void;
+  reviewEmployeeExpense: (
+    expenseId: string,
+    decision: "Approved" | "Rejected",
+    remarks?: string
+  ) => void;
 }
 
 const MemberContext = createContext<MemberContextValue | null>(null);
@@ -187,6 +208,9 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
   const [courtDrafts, setCourtDrafts] = useState<CourtDraftItem[]>(
     INITIAL_COURT_DRAFTS
   );
+  const [employeeExpenses, setEmployeeExpenses] = useState<
+    EmployeeExpenseItem[]
+  >(INITIAL_EMPLOYEE_EXPENSES);
 
   const routeEmployeeId = useMemo(() => {
     if (!pathname?.startsWith("/employee/")) return null;
@@ -977,6 +1001,112 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const submitEmployeeExpense = (input: {
+    clientName: string;
+    documentOrCaseRef: string;
+    category: EmployeeExpenseCategory;
+    amount: number;
+    paymentDate: string;
+    paymentMethod: string;
+    receiptRef?: string;
+    receiptFileName?: string;
+    receiptPreviewUrl?: string;
+    notes?: string;
+  }) => {
+    if (!input.clientName.trim() || input.amount <= 0) return;
+
+    const newExpense: EmployeeExpenseItem = {
+      id: `exp-${Date.now()}`,
+      employeeId: currentEmployee.id,
+      employeeName: currentEmployee.name,
+      team: activeTeam,
+      clientName: input.clientName.trim(),
+      documentOrCaseRef: input.documentOrCaseRef.trim() || "General Matter",
+      category: input.category,
+      amount: input.amount,
+      paymentDate: input.paymentDate || "2026-12-30",
+      paymentMethod: input.paymentMethod,
+      receiptRef: input.receiptRef?.trim() || undefined,
+      receiptFileName: input.receiptFileName?.trim() || undefined,
+      receiptPreviewUrl: input.receiptPreviewUrl || undefined,
+      notes: input.notes?.trim() || undefined,
+      status: "Pending",
+    };
+
+    setEmployeeExpenses((prev) => [newExpense, ...prev]);
+    setNotifications((prev) => [
+      {
+        id: `notif-${Date.now()}`,
+        employeeId: "emp-shilpa",
+        title: `New ${input.category} Expense Claim`,
+        message: `${currentEmployee.name} submitted ₹${input.amount.toLocaleString("en-IN")} (${input.clientName}).`,
+        time: "Just now",
+        read: false,
+      },
+      {
+        id: `notif-adm-${Date.now()}`,
+        employeeId: "emp-admin",
+        title: `New ${input.category} Expense Claim`,
+        message: `${currentEmployee.name} submitted ₹${input.amount.toLocaleString("en-IN")} (${input.clientName}).`,
+        time: "Just now",
+        read: false,
+      },
+      ...prev,
+    ]);
+    pushActivity(
+      currentEmployee.id,
+      currentEmployee.name,
+      `submitted ${input.category} expense (₹${input.amount.toLocaleString("en-IN")}) for`,
+      input.clientName.trim(),
+      activeTeam
+    );
+  };
+
+  const reviewEmployeeExpense = (
+    expenseId: string,
+    decision: "Approved" | "Rejected",
+    remarks?: string
+  ) => {
+    const canReview =
+      currentEmployee.isAdmin ||
+      currentEmployee.teams.includes("accounts-admin");
+    if (!canReview) return;
+
+    const target = employeeExpenses.find((e) => e.id === expenseId);
+    if (!target) return;
+
+    setEmployeeExpenses((prev) =>
+      prev.map((e) =>
+        e.id === expenseId
+          ? {
+            ...e,
+            status: decision,
+            reviewedBy: currentEmployee.name,
+            reviewRemarks: remarks?.trim() || e.reviewRemarks,
+          }
+          : e
+      )
+    );
+    setNotifications((prev) => [
+      {
+        id: `notif-${Date.now()}`,
+        employeeId: target.employeeId,
+        title: `Expense ${decision}`,
+        message: `${currentEmployee.name} ${decision.toLowerCase()} your ₹${target.amount.toLocaleString("en-IN")} ${target.category} claim.`,
+        time: "Just now",
+        read: false,
+      },
+      ...prev,
+    ]);
+    pushActivity(
+      target.employeeId,
+      currentEmployee.name,
+      `${decision.toLowerCase()} ${target.category} expense for`,
+      `${target.employeeName} (${target.clientName})`,
+      "accounts-admin"
+    );
+  };
+
   return (
     <MemberContext.Provider
       value={{
@@ -995,6 +1125,7 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
         financeTransactions,
         courtFilings,
         courtDrafts,
+        employeeExpenses,
         hasPermission,
         createDraft,
         uploadRevisedDraft,
@@ -1023,6 +1154,8 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
         submitTaskForReview,
         requestTaskClarification,
         requestTaskReassignment,
+        submitEmployeeExpense,
+        reviewEmployeeExpense,
       }}
     >
       {children}
