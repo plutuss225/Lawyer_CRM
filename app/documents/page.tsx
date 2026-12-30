@@ -24,6 +24,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useCRM } from "../context/CRMContext";
+import { useMember } from "../context/MemberContext";
 
 type FilterTab =
   | "All Clients"
@@ -322,6 +323,7 @@ function FolderBadgeIcon({ initials }: { initials: string }) {
 
 export default function DocumentsPage() {
   const { cases, searchQuery } = useCRM();
+  const { currentEmployee, documents: memberDocuments } = useMember();
 
   const [activeTab, setActiveTab] = useState<FilterTab>("All Clients");
   const [folderSearch, setFolderSearch] = useState("");
@@ -389,8 +391,20 @@ export default function DocumentsPage() {
       }
     });
 
-    return merged;
-  }, [customFolders, cases]);
+    if (currentEmployee.isAdmin) return merged;
+
+    const allowedClientNames = new Set<string>();
+    memberDocuments
+      .filter((d) => d.assignedToId === currentEmployee.id)
+      .forEach((d) => allowedClientNames.add(d.clientName.trim().toLowerCase()));
+    cases
+      .filter((c) => c.assignedCourtMemberId === currentEmployee.id)
+      .forEach((c) => allowedClientNames.add(c.clientName.trim().toLowerCase()));
+
+    return merged.filter((f) =>
+      allowedClientNames.has(f.clientName.trim().toLowerCase())
+    );
+  }, [customFolders, cases, currentEmployee, memberDocuments]);
 
   const totalPending = useMemo(
     () => allFolders.reduce((sum, f) => sum + f.pendingCount, 0),

@@ -23,6 +23,7 @@ import {
   HeartHandshake,
   Settings,
   CalendarOff,
+  UserCheck,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -40,11 +41,15 @@ import {
   SearchIcon,
 } from "./Icons";
 import { useCRM } from "../context/CRMContext";
+import { useMember } from "../context/MemberContext";
+import { TEAM_DEFINITIONS } from "../data/memberDashboardData";
 import AddClientCaseModal from "./AddClientCaseModal";
 import CaseDetailModal from "./CaseDetailModal";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: DashboardIcon },
+  { href: "/my-tasks", label: "My Tasks", icon: ClipboardCheck },
+  { href: "/member-dashboard", label: "Member Dashboard", icon: UserCheck },
   { href: "/clients", label: "Clients", icon: ClientsIcon },
   { href: "/cases", label: "Cases", icon: CasesIcon },
   { href: "/hearings", label: "Hearings & Calendar", icon: CalendarIcon },
@@ -66,17 +71,17 @@ const SERVICES_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
   href?: string;
 }> = [
-  { label: "Calling", icon: Phone, href: "/calling" },
-  { label: "Client Visits", icon: MapPin, href: "/visits" },
-  { label: "Real Estate Documents", icon: Home, href: "/real-estate-documents" },
-  { label: "Legal Agreement & Contracts", icon: FileCheck2, href: "/legal-agreements" },
-  { label: "Personal & Family Documents", icon: HeartHandshake, href: "/personal-family-documents" },
-  { label: "Society & Community Documents", icon: Users, href: "/society-documents" },
-  { label: "Notice & Public Documents", icon: Megaphone, href: "/notice-public-documents" },
-  { label: "Court & Legal Proceeding", icon: Gavel, href: "/court-legal-proceeding" },
-  { label: "Financial & Security Documents", icon: ShieldCheck, href: "/financial-security-documents" },
-  { label: "Other", icon: FolderKanban, href: "/other-documents" },
-];
+    { label: "Calling", icon: Phone, href: "/calling" },
+    { label: "Client Visits", icon: MapPin, href: "/visits" },
+    { label: "Real Estate Documents", icon: Home, href: "/real-estate-documents" },
+    { label: "Legal Agreement & Contracts", icon: FileCheck2, href: "/legal-agreements" },
+    { label: "Personal & Family Documents", icon: HeartHandshake, href: "/personal-family-documents" },
+    { label: "Society & Community Documents", icon: Users, href: "/society-documents" },
+    { label: "Notice & Public Documents", icon: Megaphone, href: "/notice-public-documents" },
+    { label: "Court & Legal Proceeding", icon: Gavel, href: "/court-legal-proceeding" },
+    { label: "Financial & Security Documents", icon: ShieldCheck, href: "/financial-security-documents" },
+    { label: "Other", icon: FolderKanban, href: "/other-documents" },
+  ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -104,6 +109,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+  const { currentEmployee } = useMember();
+  const employeeNavLabels = [
+    "Dashboard",
+    "My Tasks",
+    "Approvals",
+    "Clients",
+    "Cases",
+    "Documents",
+    "Acts & Sections",
+  ];
+  const visibleNavItems = !currentEmployee.isAdmin
+    ? NAV_ITEMS.filter((item) => employeeNavLabels.includes(item.label)).map(
+      (item) =>
+        item.label === "Dashboard"
+          ? { ...item, href: `/employee/${currentEmployee.id}` }
+          : item
+    )
+    : NAV_ITEMS.filter(
+      (item) =>
+        item.href !== "/member-dashboard" && item.href !== "/my-tasks"
+    );
+
   const {
     advocates,
     acts,
@@ -130,6 +157,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <main className="relative z-10 flex-1 p-4 sm:p-6">{children}</main>
       </div>
     );
+  }
+
+  if (pathname === "/login") {
+    return <>{children}</>;
   }
 
   return (
@@ -163,11 +194,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Left Sticky Services Sidebar */}
       <aside
-        className={`fixed left-0 top-1/2 -translate-y-1/2 flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${
-          servicesOpen
-            ? "flex z-40 w-68 px-3"
-            : "hidden sm:flex z-30 w-14 items-center px-1.5"
-        }`}
+        className={`fixed left-0 top-1/2 -translate-y-1/2 flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${servicesOpen
+          ? "flex z-40 w-68 px-3"
+          : "hidden sm:flex z-30 w-14 items-center px-1.5"
+          }`}
       >
         {/* Mobile Middle Close Arrow Handle */}
         {servicesOpen && (
@@ -202,9 +232,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setServicesOpen((prev) => !prev)}
           title={servicesOpen ? "Collapse Services" : "Expand Services"}
-          className={`mb-2 flex h-8 items-center justify-center rounded-xl bg-white text-[#B47B14] shadow-sm transition hover:bg-[#FAF7F0] ${
-            servicesOpen ? "w-full justify-between px-3" : "w-8"
-          }`}
+          className={`mb-2 flex h-8 items-center justify-center rounded-xl bg-white text-[#B47B14] shadow-sm transition hover:bg-[#FAF7F0] ${servicesOpen ? "w-full justify-between px-3" : "w-8"
+            }`}
         >
           {servicesOpen && (
             <span className="text-xs font-bold tracking-wide uppercase">
@@ -224,13 +253,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             const isSelected = service.href
               ? pathname === service.href
               : activeService === service.label;
-            const itemClassName = `flex items-center rounded-xl py-2 text-left text-xs font-semibold transition ${
-              servicesOpen ? "w-full gap-2.5 px-3" : "mx-auto w-9 justify-center"
-            } ${
-              isSelected
+            const itemClassName = `flex items-center rounded-xl py-2 text-left text-xs font-semibold transition ${servicesOpen ? "w-full gap-2.5 px-3" : "mx-auto w-9 justify-center"
+              } ${isSelected
                 ? "bg-white/25 text-white shadow-xs"
                 : "text-white/85 hover:bg-white/15 hover:text-white"
-            }`;
+              }`;
 
             if (service.href) {
               return (
@@ -275,9 +302,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0">
         <header
-          className={`sticky top-0 z-20 flex items-center justify-between gap-3 bg-transparent px-4 sm:px-6 py-3 transition-transform duration-300 ${
-            showNavbar ? "translate-y-0" : "-translate-y-full"
-          }`}
+          className={`sticky top-0 z-20 flex items-center justify-between gap-3 bg-transparent px-4 sm:px-6 py-3 transition-transform duration-300 ${showNavbar ? "translate-y-0" : "-translate-y-full"
+            }`}
         >
           {/* Left: Mobile Menu + Brand + Search */}
           <div className="flex items-center gap-2.5 min-w-0">
@@ -302,23 +328,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Center: Icon-only Nav Pills (Expand label on hover) */}
           <nav className="hidden md:flex items-center gap-1 rounded-2xl border border-[#E8DFCE]/60 bg-transparent p-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive =
                 item.href === "/"
                   ? pathname === "/"
                   : pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`);
+                  pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   title={item.label}
-                  className={`group flex items-center rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 ${
-                    isActive
-                      ? "bg-gradient-to-r from-[#B47B14] to-[#D99B26] text-white shadow-xs"
-                      : "text-slate-600 hover:bg-white hover:text-[#1A2538]"
-                  }`}
+                  className={`group flex items-center rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 ${isActive
+                    ? "bg-gradient-to-r from-[#B47B14] to-[#D99B26] text-white shadow-xs"
+                    : "text-slate-600 hover:bg-white hover:text-[#1A2538]"
+                    }`}
                 >
                   <Icon className="w-5.5 h-5.5 shrink-0" />
                   <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[140px] group-hover:opacity-100">
@@ -330,6 +355,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <Link
+              href="/login"
+              title="Switch Employee / Sign In"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#D99B26]/50 bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-semibold text-[#14243B] transition hover:border-[#CA8E1F] hover:bg-white"
+            >
+              <span>{currentEmployee.name}</span>
+              <span className="text-[#B47B14]">Switch</span>
+            </Link>
             <button
               type="button"
               className="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
@@ -340,18 +373,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <Link
               href="/profile"
-              title="My Profile"
-              className={`hidden sm:flex h-9 w-9 overflow-hidden rounded-full border-2 transition ${
-                pathname === "/profile"
-                  ? "border-[#D99B26] ring-2 ring-[#D99B26]/40"
-                  : "border-[#D99B26]/70 hover:border-[#B47B14]"
-              }`}
+              title={`${currentEmployee.name} — My Profile`}
+              className={`hidden sm:flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 bg-[#14243B] text-xs font-bold text-[#D99B26] transition ${pathname === "/profile"
+                ? "border-[#D99B26] ring-2 ring-[#D99B26]/40"
+                : "border-[#D99B26]/70 hover:border-[#B47B14]"
+                }`}
             >
-              <img
-                src="/images/adv-1.jpg"
-                alt="Adv. Rajesh Kumar"
-                className="h-full w-full object-cover object-top"
-              />
+              {currentEmployee.isAdmin ? (
+                <img
+                  src="/images/adv-1.jpg"
+                  alt={currentEmployee.name}
+                  className="h-full w-full object-cover object-top"
+                />
+              ) : (
+                <span>{currentEmployee.initials}</span>
+              )}
             </Link>
           </div>
         </header>
@@ -392,23 +428,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
 
                 <nav className="mt-4 space-y-1 px-3">
-                  {NAV_ITEMS.map((item) => {
+                  {visibleNavItems.map((item) => {
                     const Icon = item.icon;
                     const isActive =
                       item.href === "/"
                         ? pathname === "/"
                         : pathname === item.href ||
-                          pathname.startsWith(`${item.href}/`);
+                        pathname.startsWith(`${item.href}/`);
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
-                          isActive
-                            ? "bg-gradient-to-r from-[#9E835C] to-[#B89B72] text-white shadow-sm"
-                            : "text-slate-300 hover:bg-white/5 hover:text-white"
-                        }`}
+                        className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition ${isActive
+                          ? "bg-gradient-to-r from-[#9E835C] to-[#B89B72] text-white shadow-sm"
+                          : "text-slate-300 hover:bg-white/5 hover:text-white"
+                          }`}
                       >
                         <Icon className="w-5 h-5 shrink-0" />
                         <span>{item.label}</span>
@@ -458,11 +493,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {/* Left 1: Home */}
             <Link
               href="/"
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
-                pathname === "/"
-                  ? "text-[#B47B14]"
-                  : "text-slate-500 hover:text-[#14243B]"
-              }`}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${pathname === "/"
+                ? "text-[#B47B14]"
+                : "text-slate-500 hover:text-[#14243B]"
+                }`}
             >
               <Home className="h-5 w-5" />
               <span>Home</span>
@@ -471,11 +505,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {/* Left 2: Clients */}
             <Link
               href="/clients"
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
-                pathname === "/clients"
-                  ? "text-[#B47B14]"
-                  : "text-slate-500 hover:text-[#14243B]"
-              }`}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${pathname === "/clients"
+                ? "text-[#B47B14]"
+                : "text-slate-500 hover:text-[#14243B]"
+                }`}
             >
               <Users className="h-5 w-5" />
               <span>Clients</span>
@@ -486,9 +519,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/hearings"
                 aria-label="Calendar"
-                className={`-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-white shadow-lg ring-4 ring-[#FAF7F0] transition active:scale-95 ${
-                  pathname === "/hearings" ? "ring-[#D99B26]/40" : ""
-                }`}
+                className={`-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-white shadow-lg ring-4 ring-[#FAF7F0] transition active:scale-95 ${pathname === "/hearings" ? "ring-[#D99B26]/40" : ""
+                  }`}
               >
                 <Calendar className="h-6 w-6" />
               </Link>
@@ -497,11 +529,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {/* Right 1: Attendance */}
             <Link
               href="/attendance"
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
-                pathname === "/attendance"
-                  ? "text-[#B47B14]"
-                  : "text-slate-500 hover:text-[#14243B]"
-              }`}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${pathname === "/attendance"
+                ? "text-[#B47B14]"
+                : "text-slate-500 hover:text-[#14243B]"
+                }`}
             >
               <ClipboardCheck className="h-5 w-5" />
               <span>Attendance</span>
@@ -510,11 +541,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {/* Right 2: Profile */}
             <Link
               href="/profile"
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${
-                pathname === "/profile"
-                  ? "text-[#B47B14]"
-                  : "text-slate-500 hover:text-[#14243B]"
-              }`}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition ${pathname === "/profile"
+                ? "text-[#B47B14]"
+                : "text-slate-500 hover:text-[#14243B]"
+                }`}
             >
               <User className="h-5 w-5" />
               <span>Profile</span>

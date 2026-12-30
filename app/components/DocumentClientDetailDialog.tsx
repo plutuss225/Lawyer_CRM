@@ -14,6 +14,12 @@ import {
   UserCheck,
 } from "lucide-react";
 
+import {
+  getNextStageForCategory,
+  getStageProgressForCategory,
+  getStagesForCategory,
+} from "../data/documentProcessStages";
+
 const FIRM_EMPLOYEES = [
   "Tamanna Rohra",
   "Manju Shamdasani",
@@ -25,15 +31,7 @@ const FIRM_EMPLOYEES = [
   "Sneha Kulkarni",
 ];
 
-export type DocBuildStage =
-  | "Billing"
-  | "Quotation"
-  | "Draft Preparation"
-  | "Approval"
-  | "In Review"
-  | "Completed"
-  | "Hold"
-  | "Hold by Client";
+export type DocBuildStage = string;
 
 export interface DocClientItem {
   id: string;
@@ -50,16 +48,7 @@ export interface DocClientItem {
   heldFromStage?: DocBuildStage;
 }
 
-const STAGE_FLOW: DocBuildStage[] = [
-  "Billing",
-  "Quotation",
-  "Draft Preparation",
-  "Approval",
-  "In Review",
-  "Completed",
-];
-
-const STAGE_UPDATERS: Record<DocBuildStage, string> = {
+const STAGE_UPDATERS: Record<string, string> = {
   Billing: "Shilpa Khedkar",
   Quotation: "Prashant Gosavi",
   "Draft Preparation": "Tamanna Rohra",
@@ -69,19 +58,6 @@ const STAGE_UPDATERS: Record<DocBuildStage, string> = {
   Hold: "Sagar Pujari",
   "Hold by Client": "Client Request",
 };
-
-function getStageProgress(stage: DocBuildStage): number {
-  const idx = STAGE_FLOW.indexOf(stage);
-  if (idx === -1) return 35;
-  return Math.round(((idx + 1) / STAGE_FLOW.length) * 100);
-}
-
-function getNextStage(stage: DocBuildStage): DocBuildStage | null {
-  const idx = STAGE_FLOW.indexOf(stage);
-  if (idx === -1) return "Draft Preparation";
-  if (idx >= STAGE_FLOW.length - 1) return null;
-  return STAGE_FLOW[idx + 1];
-}
 
 export default function DocumentClientDetailDialog({
   client,
@@ -101,10 +77,13 @@ export default function DocumentClientDetailDialog({
 
   if (!client) return null;
 
-  const progress = getStageProgress(client.stage);
-  const nextStage = getNextStage(client.stage);
+  const categoryStageFlow = getStagesForCategory(client.docCategory)
+    .map((s) => s.label)
+    .filter((l) => l !== "Hold" && l !== "Hold by Client");
+  const progress = getStageProgressForCategory(client.docCategory, client.stage);
+  const nextStage = getNextStageForCategory(client.docCategory, client.stage);
   const address = client.location || "Shivajinagar, Pune, Maharashtra";
-  const currentStageIdx = STAGE_FLOW.indexOf(client.stage);
+  const currentStageIdx = categoryStageFlow.indexOf(client.stage);
 
   const sampleDocs = [
     {
@@ -206,9 +185,9 @@ export default function DocumentClientDetailDialog({
                   />
                 </div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {STAGE_FLOW.map((s) => {
+                  {categoryStageFlow.map((s) => {
                     const isDone =
-                      currentStageIdx >= STAGE_FLOW.indexOf(s);
+                      currentStageIdx >= categoryStageFlow.indexOf(s);
                     return (
                       <span
                         key={s}
@@ -335,7 +314,7 @@ export default function DocumentClientDetailDialog({
 
           {activeTab === "Timeline" && (
             <div className="space-y-3">
-              {STAGE_FLOW.map((stage, idx) => {
+              {categoryStageFlow.map((stage, idx) => {
                 const isDone = currentStageIdx > idx;
                 const isCurrent = client.stage === stage;
                 return (
@@ -356,7 +335,7 @@ export default function DocumentClientDetailDialog({
                           idx + 1
                         )}
                       </div>
-                      {idx < STAGE_FLOW.length - 1 && (
+                      {idx < categoryStageFlow.length - 1 && (
                         <div className="h-6 w-0.5 bg-slate-200" />
                       )}
                     </div>
@@ -377,7 +356,7 @@ export default function DocumentClientDetailDialog({
                           <div className="text-[11px] text-slate-500">
                             Updated by:{" "}
                             <span className="font-semibold text-[#14243B]">
-                              {STAGE_UPDATERS[stage]}
+                              {STAGE_UPDATERS[stage] || "Assigned Executive"}
                             </span>
                           </div>
                         )}

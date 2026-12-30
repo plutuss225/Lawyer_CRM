@@ -29,6 +29,8 @@ import { useCRM } from "./context/CRMContext";
 import {
   CasesIcon,
   ClientsIcon,
+
+  
   DocumentsIcon,
   ScalesIcon,
 } from "./components/Icons";
@@ -277,13 +279,12 @@ export default function DashboardPage() {
                 className="flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3 text-left hover:bg-slate-50 transition"
               >
                 <span
-                  className={`mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${
-                    idx === 0
-                      ? "border-[#4B83E5]"
-                      : idx === 1
+                  className={`mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${idx === 0
+                    ? "border-[#4B83E5]"
+                    : idx === 1
                       ? "border-[#D4AD6A]"
                       : "border-slate-400"
-                  }`}
+                    }`}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-[#4B83E5]">
@@ -330,13 +331,12 @@ export default function DashboardPage() {
                 <Link
                   key={day}
                   href="/hearings"
-                  className={`flex h-7 w-7 mx-auto items-center justify-center rounded-full font-medium transition ${
-                    hasHearing
-                      ? "bg-[#4B83E5] text-white font-bold"
-                      : isToday
+                  className={`flex h-7 w-7 mx-auto items-center justify-center rounded-full font-medium transition ${hasHearing
+                    ? "bg-[#4B83E5] text-white font-bold"
+                    : isToday
                       ? "bg-[#14243B] text-white"
                       : "text-slate-700 hover:bg-slate-100"
-                  }`}
+                    }`}
                 >
                   {day}
                 </Link>
@@ -346,7 +346,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-            {/* Stalled Documents Alert (15+ Days in Same Stage) */}
+      {/* Stalled Documents Alert (15+ Days in Same Stage) */}
       <div className="animate-reveal-delay-1 rounded-2xl border border-amber-300/70 bg-amber-50/75 backdrop-blur-2xl p-4 sm:p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
@@ -427,7 +427,7 @@ export default function DashboardPage() {
           ))}
         </div>
       </div>
-{/* Bottom Row: Case Status Donut + Revenue Trend Bar Chart */}
+      {/* Bottom Row: Case Status Donut + Revenue Trend Bar Chart */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Case Status Horizontal Bar Chart Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-4xl p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#C5A065]/50">
@@ -501,7 +501,7 @@ export default function DashboardPage() {
           </ChartContainer>
         </div>
       </div>
-      
+
       <DocumentClientDetailDialog
         client={selectedAlertClient}
         onClose={() => setSelectedAlertClient(null)}

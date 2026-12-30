@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
 import { CRMProvider } from "./context/CRMContext";
+import { MemberProvider } from "./context/MemberContext";
 import AppShell from "./components/AppShell";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-[#FAF7F0] text-[#1A2538] font-sans">
         <CRMProvider>
           <Suspense fallback={null}>
-            <AppShell>{children}</AppShell>
+            <MemberProvider>
+              <AppShell>{children}</AppShell>
+            </MemberProvider>
           </Suspense>
         </CRMProvider>
       </body>

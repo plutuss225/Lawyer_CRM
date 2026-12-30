@@ -2,6 +2,9 @@
 
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMember } from "../context/MemberContext";
+import { TEAM_DEFINITIONS } from "../data/memberDashboardData";
+import { EmployeeProfile } from "../types/memberDashboard";
 import {
   ArrowLeft,
   User,
@@ -19,27 +22,53 @@ import {
   Save,
   Building2,
 } from "lucide-react";
+import router from "next/router";
 
 type ProfileTab = "details" | "security" | "notifications";
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { currentEmployee } = useMember();
+  return (
+    <ProfileContent key={currentEmployee.id} employee={currentEmployee} />
+  );
+}
+
+function ProfileContent({ employee }: { employee: EmployeeProfile }) {
   const [activeTab, setActiveTab] = useState<ProfileTab>("details");
-  const [avatarUrl, setAvatarUrl] = useState<string>("/images/adv-1.jpg");
+  const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const [profile, setProfile] = useState({
-    fullName: "Adv. Rajesh Kumar",
-    designation: "Managing Partner",
-    barCouncilNo: "MAH/4582/2014",
-    email: "rajesh.kumar@legaldesk.in",
-    phone: "+91 98230 00101",
-    chamberAddress: "Suite 402, Nyay Chambers, Shivajinagar, Pune - 411005",
-    courts: "Bombay High Court, District & Sessions Court Pune",
-    experience: "12+ Years",
-    bio: "Managing Partner specializing in Civil Litigation, Property & Real Estate Laws, Revenue Matters, and Corporate Advisory across Maharashtra.",
-  });
+  const teamNames = employee.teams.map((t) => TEAM_DEFINITIONS[t].name);
+
+  const [profile, setProfile] = useState(() =>
+    employee.isAdmin
+      ? {
+          fullName: "Adv. Rajesh Kumar",
+          designation: "Managing Partner",
+          barCouncilNo: "MAH/4582/2014",
+          email: "rajesh.kumar@legaldesk.in",
+          phone: "+91 98230 00101",
+          chamberAddress:
+            "Suite 402, Nyay Chambers, Shivajinagar, Pune - 411005",
+          courts: "Bombay High Court, District & Sessions Court Pune",
+          experience: "12+ Years",
+          bio: "Managing Partner specializing in Civil Litigation, Property & Real Estate Laws, Revenue Matters, and Corporate Advisory across Maharashtra.",
+        }
+      : {
+          fullName: employee.name,
+          designation: employee.designation,
+          barCouncilNo: `LD/${employee.id.toUpperCase()}`,
+          email: employee.email,
+          phone: "+91 98230 11220",
+          chamberAddress:
+            "Suite 402, Nyay Chambers, Shivajinagar, Pune - 411005",
+          courts: teamNames.join(", "),
+          experience: "LegalDesk Team Member",
+          bio: `${employee.designation} in ${teamNames.join(" & ")} at LegalDesk.`,
+        }
+  );
 
   const [passwords, setPasswords] = useState({
     current: "",
@@ -67,7 +96,7 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    setAvatarUrl(url);
+    setCustomAvatarUrl(url);
     showToast("Profile photo updated.");
   };
 
@@ -129,12 +158,16 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
             <div className="relative h-22 w-22 shrink-0">
-              <div className="h-22 w-22 overflow-hidden rounded-full border-2 border-[#D99B26] bg-white shadow-sm">
-                <img
-                  src={avatarUrl}
-                  alt={profile.fullName}
-                  className="h-full w-full object-cover object-top"
-                />
+              <div className="flex h-22 w-22 items-center justify-center overflow-hidden rounded-full border-2 border-[#D99B26] bg-[#14243B] text-xl font-bold text-[#D99B26] shadow-sm">
+                {customAvatarUrl || employee.isAdmin ? (
+                  <img
+                    src={customAvatarUrl || "/images/adv-1.jpg"}
+                    alt={profile.fullName}
+                    className="h-full w-full object-cover object-top"
+                  />
+                ) : (
+                  <span>{employee.initials}</span>
+                )}
               </div>
               <input
                 ref={fileInputRef}
@@ -166,11 +199,14 @@ export default function ProfilePage() {
                 {profile.designation} • Bar Council Reg: {profile.barCouncilNo}
               </p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {[
-                  "Civil Litigation",
-                  "Property & Real Estate",
-                  "Corporate Advisory",
-                ].map((tag) => (
+                {(employee.isAdmin
+                  ? [
+                      "Civil Litigation",
+                      "Property & Real Estate",
+                      "Corporate Advisory",
+                    ]
+                  : teamNames
+                ).map((tag) => (
                   <span
                     key={tag}
                     className="rounded-lg border border-[#E8DFCE] bg-[#FAF7F0] px-2.5 py-1 text-[11px] font-semibold text-[#14243B]"

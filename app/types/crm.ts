@@ -29,14 +29,14 @@ export interface LegalDocument {
   id: string;
   name: string;
   category:
-    | "Vakalatnama"
-    | "Plaint / Petition"
-    | "Affidavit"
-    | "Evidence / Exhibit"
-    | "FIR / Charge Sheet"
-    | "Court Order"
-    | "Contract / Agreement"
-    | "Other";
+  | "Vakalatnama"
+  | "Plaint / Petition"
+  | "Affidavit"
+  | "Evidence / Exhibit"
+  | "FIR / Charge Sheet"
+  | "Court Order"
+  | "Contract / Agreement"
+  | "Other";
   fileName: string;
   fileSize: string;
   uploadedAt: string;
@@ -66,6 +66,20 @@ export interface LegalAct {
   description: string;
 }
 
+export type CourtWorkflowStatus =
+  | "Assigned"
+  | "In Progress"
+  | "Draft Preparation"
+  | "Pending Approval"
+  | "Changes Requested"
+  | "Approved"
+  | "Pending Filing"
+  | "Filed"
+  | "Hearing Scheduled"
+  | "Awaiting Court Order"
+  | "On Hold"
+  | "Completed";
+
 export interface CaseRecord {
   id: string;
   caseNumber: string;
@@ -84,6 +98,11 @@ export interface CaseRecord {
   paidAmount: number;
   hearings: HearingRecord[];
   documents: LegalDocument[];
+  assignedCourtMemberId?: string;
+  courtWorkflowStatus?: CourtWorkflowStatus;
+  courtPriority?: "High" | "Medium" | "Low";
+  courtRoomNumber?: string;
+  assignedDate?: string;
 }
 
 export type NavTab =

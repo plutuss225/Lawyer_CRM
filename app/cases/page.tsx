@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useCRM } from "../context/CRMContext";
+import { useMember } from "../context/MemberContext";
 import type { CaseRecord, CaseStatus } from "../types/crm";
 
 type CaseTab = "All" | "Active" | "Closed" | "Pending" | "Hearing" | "Others";
@@ -105,13 +106,28 @@ function CaseFolderGraphic({ caseRecord }: { caseRecord: CaseRecord }) {
 
 export default function CasesPage() {
   const {
-    cases,
+    cases: allCases,
     advocates,
     searchQuery,
     setSelectedCase,
     setIsAddModalOpen,
     getAdvocateName,
   } = useCRM();
+  const { currentEmployee, documents: memberDocuments } = useMember();
+
+  const cases = useMemo(() => {
+    if (currentEmployee.isAdmin) return allCases;
+    const assignedClientNames = new Set(
+      memberDocuments
+        .filter((d) => d.assignedToId === currentEmployee.id)
+        .map((d) => d.clientName.trim().toLowerCase())
+    );
+    return allCases.filter(
+      (c) =>
+        c.assignedCourtMemberId === currentEmployee.id ||
+        assignedClientNames.has(c.clientName.trim().toLowerCase())
+    );
+  }, [allCases, currentEmployee, memberDocuments]);
 
   const [activeTab, setActiveTab] = useState<CaseTab>("All");
   const [localSearch, setLocalSearch] = useState("");

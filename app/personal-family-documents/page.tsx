@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import DocumentClientDetailDialog, { DocBuildStage, EditClientDialog, HoldReasonDialog } from "../components/DocumentClientDetailDialog";
+import { getStagesForCategory, getStageStyle } from "../data/documentProcessStages";
 import {
   Search,
   Folder,
@@ -23,15 +24,7 @@ import {
   X,
 } from "lucide-react";
 
-type BuildStage =
-  | "Billing"
-  | "Quotation"
-  | "Draft Preparation"
-  | "Approval"
-  | "In Review"
-  | "Completed"
-  | "Hold"
-  | "Hold by Client";
+type BuildStage = string;
 
 interface ClientDocCard {
   id: string;
@@ -298,7 +291,7 @@ export default function PersonalFamilyDocumentsPage() {
           <div className="max-h-[460px] space-y-0.5 overflow-y-auto pr-1">
             <button
               type="button"
-              onClick={() => { setSelectedCategory("All"); setMobileCatsOpen(false); }}
+              onClick={() => { setSelectedCategory("All"); setActiveStage("All"); setMobileCatsOpen(false); }}
               className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-bold transition ${
                 selectedCategory === "All"
                   ? "bg-[#CA8E1F]/15 text-[#B47B14]"
@@ -317,7 +310,7 @@ export default function PersonalFamilyDocumentsPage() {
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => { setSelectedCategory(isSelected ? "All" : cat); setMobileCatsOpen(false); }}
+                  onClick={() => { setSelectedCategory(isSelected ? "All" : cat); setActiveStage("All"); setMobileCatsOpen(false); }}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-semibold transition ${
                     isSelected
                       ? "bg-[#CA8E1F]/15 text-[#B47B14]"
@@ -333,12 +326,11 @@ export default function PersonalFamilyDocumentsPage() {
               );
             })}
           </div></div></div>
-        </div>
 
         {/* Right Area: Connected Folder Tabs + Content Box */}
         <div className="lg:col-span-9">
           <div className="flex flex-wrap items-end gap-1 rounded-t-2xl bg-slate-100/75 px-2 pt-2 backdrop-blur-md">
-            {STAGE_TABS.map((tab) => {
+            {getStagesForCategory(selectedCategory).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeStage === tab.label;
               const actualCount = clients.filter(
@@ -400,9 +392,7 @@ export default function PersonalFamilyDocumentsPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {filteredClients.map((client) => {
-                const stageMeta = STAGE_TABS.find(
-                  (s) => s.label === client.stage
-                );
+                const stageMeta = getStageStyle(client.stage);
                 return (
                   <div
                     key={client.id} onClick={() => setSelectedClientId(client.id)} className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-2xl p-4 shadow-xs transition hover:border-[#CA8E1F]/60 hover:shadow-md"
@@ -473,6 +463,7 @@ export default function PersonalFamilyDocumentsPage() {
             </div>
           </div>
         </div>
+      </div>
 
       {/* Client Details Dialog */}
       <DocumentClientDetailDialog

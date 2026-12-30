@@ -19,6 +19,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { useCRM } from "../context/CRMContext";
+import { useMember } from "../context/MemberContext";
 import type { CaseRecord } from "../types/crm";
 
 type KpiFilter =
@@ -78,7 +79,27 @@ function formatINR(amount: number) {
 }
 
 export default function ClientsPage() {
-  const { cases, searchQuery, setIsAddModalOpen, setSelectedCase } = useCRM();
+  const {
+    cases: allCases,
+    searchQuery,
+    setIsAddModalOpen,
+    setSelectedCase,
+  } = useCRM();
+  const { currentEmployee, documents: memberDocuments } = useMember();
+
+  const cases = useMemo(() => {
+    if (currentEmployee.isAdmin) return allCases;
+    const assignedClientNames = new Set(
+      memberDocuments
+        .filter((d) => d.assignedToId === currentEmployee.id)
+        .map((d) => d.clientName.trim().toLowerCase())
+    );
+    return allCases.filter(
+      (c) =>
+        c.assignedCourtMemberId === currentEmployee.id ||
+        assignedClientNames.has(c.clientName.trim().toLowerCase())
+    );
+  }, [allCases, currentEmployee, memberDocuments]);
 
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
   const [dateRange, setDateRange] = useState<DateRangeFilter>("all");

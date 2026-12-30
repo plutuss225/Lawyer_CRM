@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useMember } from "../context/MemberContext";
+import EmployeeApprovalsView from "../components/member/EmployeeApprovalsView";
 import {
   Check,
   FileText,
@@ -381,6 +383,14 @@ function getInitials(name: string) {
 }
 
 export default function ApprovalsPage() {
+  const { currentEmployee } = useMember();
+  if (!currentEmployee.isAdmin) {
+    return <EmployeeApprovalsView />;
+  }
+  return <AdminApprovalsContent />;
+}
+
+function AdminApprovalsContent() {
   const [approvals, setApprovals] =
     useState<ApprovalRequest[]>(INITIAL_APPROVALS);
   const [activeTab, setActiveTab] = useState<TabFilter>("Pending");
