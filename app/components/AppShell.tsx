@@ -144,21 +144,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     updateCase,
   } = useCRM();
 
-  const hideAdminShell =
-    pathname?.startsWith("/employee") || pathname === "/profile";
-
-  if (hideAdminShell) {
-    return (
-      <div className="relative flex min-h-screen flex-col bg-[#FAF7F0] text-[#1A2538]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 app-responsive-bg"
-        />
-        <main className="relative z-10 flex-1 p-4 sm:p-6">{children}</main>
-      </div>
-    );
-  }
-
   if (pathname === "/login") {
     return <>{children}</>;
   }
