@@ -13,11 +13,29 @@ import {
   LogOut,
   BarChart2,
   Scale,
+  Loader2,
 } from "lucide-react";
+import { useAuthMe } from "@/app/hooks/useAuthMe";
+import { useAttendanceCalendar } from "@/app/hooks/useAttendanceCalendar";
 
 export default function EmployeeDashboardPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const { adminUser } = useAuthMe();
+  const { summary: apiSummary, isLoading: summaryLoading } =
+    useAttendanceCalendar(12, 2026);
+
+  const summary = apiSummary ?? {
+    present: 26,
+    late: 6,
+    onLeave: 0,
+    absent: 0,
+    presentPercentage: 100,
+    expectedDays: 27,
+    actualDays: 26,
+    expectedHrs: "243h 00m",
+    completedHrs: "282h 14m",
+  };
 
   const handleToggleStatus = () => {
     const next = !isLoggedIn;
@@ -47,7 +65,7 @@ export default function EmployeeDashboardPage() {
               Good Afternoon 👋
             </p>
             <h1 className="text-xl font-bold text-[#14243B]">
-              Adv. Sneha Patil
+              {adminUser?.name || "Adv. Sneha Patil"}
             </h1>
           </div>
         </div>
@@ -128,6 +146,9 @@ export default function EmployeeDashboardPage() {
               <h2 className="inline-flex items-center gap-2 text-sm font-bold text-[#14243B]">
                 <BarChart2 className="h-4 w-4 text-[#B47B14]" />
                 Overview
+                {summaryLoading && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B47B14]" />
+                )}
               </h2>
               <Link
                 href="/employee/attendance"
@@ -141,28 +162,28 @@ export default function EmployeeDashboardPage() {
               {[
                 {
                   label: "Present",
-                  value: 26,
+                  value: summary.present,
                   icon: Calendar,
                   iconBg: "bg-emerald-50 text-emerald-600",
                   wave: "from-emerald-100/70 to-transparent",
                 },
                 {
                   label: "Late",
-                  value: 6,
+                  value: summary.late,
                   icon: Clock,
                   iconBg: "bg-amber-50 text-[#B47B14]",
                   wave: "from-amber-100/70 to-transparent",
                 },
                 {
                   label: "On Leave",
-                  value: 0,
+                  value: summary.onLeave,
                   icon: CalendarOff,
                   iconBg: "bg-orange-50 text-amber-600",
                   wave: "from-orange-100/60 to-transparent",
                 },
                 {
                   label: "Absent",
-                  value: 0,
+                  value: summary.absent,
                   icon: FileText,
                   iconBg: "bg-sky-50 text-sky-600",
                   wave: "from-sky-100/60 to-transparent",
@@ -206,7 +227,7 @@ export default function EmployeeDashboardPage() {
               {/* Circular Ring */}
               <div className="flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 flex-col items-center justify-center rounded-full border-[5px] sm:border-[6px] border-emerald-500 bg-white shadow-2xs">
                 <span className="text-base sm:text-lg font-bold text-[#14243B]">
-                  100%
+                  {summary.presentPercentage}%
                 </span>
                 <span className="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-slate-400">
                   Present
@@ -216,10 +237,26 @@ export default function EmployeeDashboardPage() {
               {/* Breakdown Rows */}
               <div className="min-w-0 flex-1 space-y-2 text-xs">
                 {[
-                  { label: "Present", value: "26 Days", dot: "bg-emerald-500" },
-                  { label: "Late", value: "6 Days", dot: "bg-[#B47B14]" },
-                  { label: "On Leave", value: "0 Days", dot: "bg-sky-500" },
-                  { label: "Absent", value: "0 Days", dot: "bg-rose-500" },
+                  {
+                    label: "Present",
+                    value: `${summary.present} Days`,
+                    dot: "bg-emerald-500",
+                  },
+                  {
+                    label: "Late",
+                    value: `${summary.late} Days`,
+                    dot: "bg-[#B47B14]",
+                  },
+                  {
+                    label: "On Leave",
+                    value: `${summary.onLeave} Days`,
+                    dot: "bg-sky-500",
+                  },
+                  {
+                    label: "Absent",
+                    value: `${summary.absent} Days`,
+                    dot: "bg-rose-500",
+                  },
                 ].map((row) => (
                   <div
                     key={row.label}
@@ -248,7 +285,7 @@ export default function EmployeeDashboardPage() {
                   Expected Days
                 </div>
                 <div className="mt-1 text-base font-bold text-[#14243B]">
-                  27
+                  {summary.expectedDays}
                 </div>
               </div>
 
@@ -257,7 +294,7 @@ export default function EmployeeDashboardPage() {
                   Actual Days
                 </div>
                 <div className="mt-1 text-base font-bold text-[#14243B]">
-                  26
+                  {summary.actualDays}
                 </div>
               </div>
 
@@ -266,7 +303,7 @@ export default function EmployeeDashboardPage() {
                   Expected Hrs
                 </div>
                 <div className="mt-1 text-base font-bold text-[#14243B]">
-                  243h 00m
+                  {summary.expectedHrs}
                 </div>
               </div>
 
@@ -275,7 +312,7 @@ export default function EmployeeDashboardPage() {
                   Completed Hrs
                 </div>
                 <div className="mt-1 text-base font-bold text-[#14243B]">
-                  282h 14m
+                  {summary.completedHrs}
                 </div>
               </div>
             </div>

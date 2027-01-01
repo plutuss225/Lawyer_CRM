@@ -44,6 +44,7 @@ import {
 } from "./Icons";
 import { useCRM } from "../context/CRMContext";
 import { useMember } from "../context/MemberContext";
+import { useAuthMe } from "../hooks/useAuthMe";
 import { TEAM_DEFINITIONS } from "../data/memberDashboardData";
 import AddClientCaseModal from "./AddClientCaseModal";
 import CaseDetailModal from "./CaseDetailModal";
@@ -122,6 +123,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
   const { currentEmployee } = useMember();
+  const { adminUser, isLoading: authLoading } = useAuthMe();
+  const displayUserName = authLoading
+    ? "Loading..."
+    : adminUser?.name || currentEmployee.name;
+  const displayInitials = (adminUser?.name || currentEmployee.name)
+    .replace(/^Adv\.\s+/i, "")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
   const employeeNavLabels = [
     "Dashboard",
     "My Tasks",
@@ -357,11 +369,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/login"
-              title="Switch Employee / Sign In"
+              title={
+                adminUser
+                  ? `${adminUser.name} (${adminUser.role}) — Switch Account`
+                  : "Switch Employee / Sign In"
+              }
               className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#D99B26]/50 bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-semibold text-[#14243B] transition hover:border-[#CA8E1F] hover:bg-white"
             >
-              <span>{currentEmployee.name}</span>
-              <span className="text-[#B47B14]">Switch</span>
+              <span>{displayUserName}</span>
+              <span className="text-[#B47B14]">
+                {adminUser?.role || "Switch"}
+              </span>
             </Link>
             <button
               type="button"
@@ -373,20 +391,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <Link
               href="/profile"
-              title={`${currentEmployee.name} — My Profile`}
+              title={`${displayUserName} — My Profile`}
               className={`hidden sm:flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 bg-[#14243B] text-xs font-bold text-[#D99B26] transition ${pathname === "/profile"
                 ? "border-[#D99B26] ring-2 ring-[#D99B26]/40"
                 : "border-[#D99B26]/70 hover:border-[#B47B14]"
                 }`}
             >
-              {currentEmployee.isAdmin ? (
+              {adminUser?.profile_image ? (
+                <img
+                  src={adminUser.profile_image}
+                  alt={displayUserName}
+                  className="h-full w-full object-cover object-top"
+                />
+              ) : currentEmployee.isAdmin && !adminUser ? (
                 <img
                   src="/images/adv-1.jpg"
-                  alt={currentEmployee.name}
+                  alt={displayUserName}
                   className="h-full w-full object-cover object-top"
                 />
               ) : (
-                <span>{currentEmployee.initials}</span>
+                <span>{displayInitials}</span>
               )}
             </Link>
           </div>

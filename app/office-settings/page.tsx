@@ -1,9 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
-import { Wifi, Navigation, CheckCircle2, Loader2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import {
+  Wifi,
+  Navigation,
+  CheckCircle2,
+  Loader2,
+  AlertCircle,
+  Building2,
+} from "lucide-react";
+import { useAuthMe } from "../hooks/useAuthMe";
+import { updateOfficeSettings } from "../lib/api";
 
 export default function OfficeSettingsPage() {
+  const { adminUser } = useAuthMe();
+
+  const [organizationId, setOrganizationId] = useState("");
   const [ssid, setSsid] = useState("");
   const [bssid, setBssid] = useState("");
   const [address, setAddress] = useState("");
@@ -14,11 +27,22 @@ export default function OfficeSettingsPage() {
   const [wifiFetching, setWifiFetching] = useState(false);
   const [gpsDetecting, setGpsDetecting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [savedBanner, setSavedBanner] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (adminUser?.organization_id && !organizationId) {
+      setOrganizationId(String(adminUser.organization_id));
+    }
+  }, [adminUser, organizationId]);
+
+  const settingsMutation = useMutation({
+    mutationFn: updateOfficeSettings,
+  });
 
   const handleRegisterCurrentWifi = () => {
     setWifiFetching(true);
-    setSavedBanner(false);
+    setValidationError(null);
+    settingsMutation.reset();
     setStatusMessage(null);
 
     setTimeout(() => {
@@ -31,7 +55,8 @@ export default function OfficeSettingsPage() {
 
   const handleDetectGps = () => {
     setGpsDetecting(true);
-    setSavedBanner(false);
+    setValidationError(null);
+    settingsMutation.reset();
     setStatusMessage(null);
 
     const applyDemoCoords = () => {
@@ -64,8 +89,43 @@ export default function OfficeSettingsPage() {
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    setSavedBanner(true);
     setStatusMessage(null);
+    setValidationError(null);
+
+    const latNum = Number(latitude);
+    const lngNum = Number(longitude);
+    const radiusNum = Number(radius);
+
+    if (!organizationId.trim()) {
+      setValidationError("Organization ID is required.");
+      return;
+    }
+    if (!latitude.trim() || Number.isNaN(latNum)) {
+      setValidationError("Please enter a valid Office Latitude.");
+      return;
+    }
+    if (!longitude.trim() || Number.isNaN(lngNum)) {
+      setValidationError("Please enter a valid Office Longitude.");
+      return;
+    }
+    if (!radius.trim() || Number.isNaN(radiusNum) || radiusNum <= 0) {
+      setValidationError("Please enter a valid Geofence Radius in meters.");
+      return;
+    }
+    if (!ssid.trim() || !bssid.trim()) {
+      setValidationError("Please enter both Wi-Fi SSID and Wi-Fi BSSID.");
+      return;
+    }
+
+    settingsMutation.mutate({
+      organization_id: organizationId.trim(),
+      office_latitude: latNum,
+      office_longitude: lngNum,
+      geofence_radius_meters: radiusNum,
+      wifi_ssid: ssid.trim(),
+      wifi_bssid: bssid.trim(),
+      ...(address.trim() ? { office_address: address.trim() } : {}),
+    });
   };
 
   return (
@@ -103,6 +163,25 @@ export default function OfficeSettingsPage() {
               )}
               <span>Register Current Wi-Fi</span>
             </button>
+          </div>
+
+          {/* Organization ID */}
+          <div>
+            <label
+              htmlFor="organization-id"
+              className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-[#14243B]"
+            >
+              <Building2 className="h-3.5 w-3.5 text-[#B47B14]" />
+              <span>Organization ID</span>
+            </label>
+            <input
+              id="organization-id"
+              type="text"
+              value={organizationId}
+              onChange={(e) => setOrganizationId(e.target.value)}
+              placeholder="e.g. ORG-101"
+              className="w-full rounded-xl border border-[#E2D9C5] bg-white px-4 py-2.5 text-sm text-[#14243B] placeholder:text-[#9AA3B2] transition focus:border-[#B47B14] focus:outline-none focus:ring-2 focus:ring-[#B47B14]/20"
+            />
           </div>
 
           {/* Wi-Fi SSID */}
@@ -159,14 +238,14 @@ export default function OfficeSettingsPage() {
             />
           </div>
 
-          {/* Latitude & Longitude */}
+          {/* Office Latitude & Office Longitude */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="office-latitude"
                 className="mb-1.5 block text-sm font-medium text-[#14243B]"
               >
-                Latitude
+                Office Latitude
               </label>
               <input
                 id="office-latitude"
@@ -182,7 +261,7 @@ export default function OfficeSettingsPage() {
                 htmlFor="office-longitude"
                 className="mb-1.5 block text-sm font-medium text-[#14243B]"
               >
-                Longitude
+                Office Longitude
               </label>
               <input
                 id="office-longitude"
@@ -195,13 +274,13 @@ export default function OfficeSettingsPage() {
             </div>
           </div>
 
-          {/* Radius (meters) */}
+          {/* Geofence Radius (meters) */}
           <div>
             <label
               htmlFor="office-radius"
               className="mb-1.5 block text-sm font-medium text-[#14243B]"
             >
-              Radius (meters)
+              Geofence Radius (meters)
             </label>
             <input
               id="office-radius"
@@ -217,7 +296,7 @@ export default function OfficeSettingsPage() {
             </p>
           </div>
 
-          {/* Status / Feedback */}
+          {/* Local Helper Status */}
           {statusMessage && (
             <div className="flex items-center gap-2 rounded-xl border border-[#E6DFCE] bg-[#FAF7F0] px-4 py-2.5 text-xs font-medium text-[#14243B]">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-[#B47B14]" />
@@ -225,11 +304,26 @@ export default function OfficeSettingsPage() {
             </div>
           )}
 
-          {savedBanner && (
+          {/* Validation or API Error */}
+          {(validationError || settingsMutation.isError) && (
+            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span>
+                {validationError ||
+                  (settingsMutation.error instanceof Error
+                    ? settingsMutation.error.message
+                    : "Failed to save office settings.")}
+              </span>
+            </div>
+          )}
+
+          {/* API Success */}
+          {settingsMutation.isSuccess && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
               <span>
-                Office Wi-Fi and location settings saved successfully.
+                {settingsMutation.data?.message ||
+                  "Office Wi-Fi and location settings saved successfully."}
               </span>
             </div>
           )}
@@ -252,9 +346,17 @@ export default function OfficeSettingsPage() {
           {/* Save Settings Button */}
           <button
             type="submit"
-            className="flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:brightness-105 active:scale-[0.99]"
+            disabled={settingsMutation.isPending}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
           >
-            Save Settings
+            {settingsMutation.isPending && (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            )}
+            <span>
+              {settingsMutation.isPending
+                ? "Saving Settings..."
+                : "Save Settings"}
+            </span>
           </button>
         </form>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,28 +11,16 @@ import {
   Clock,
   CheckCircle2,
   Watch,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
+import {
+  AttendanceDayStatus,
+  CalendarDayRecord,
+  useAttendanceCalendar,
+} from "@/app/hooks/useAttendanceCalendar";
 
-type AttendanceDayStatus =
-  | "Early Login"
-  | "Present / On Time"
-  | "Late"
-  | "Half Day"
-  | "Left Early"
-  | "Regularized"
-  | "Pending Regularization"
-  | "Leave"
-  | "Holiday"
-  | "Week Off"
-  | "Absent";
-
-interface DayRecord {
-  day: number;
-  status: AttendanceDayStatus;
-  checkIn: string;
-  checkOut: string;
-  workingHours: string;
-}
+type DayRecord = CalendarDayRecord;
 
 const DECEMBER_RECORDS: DayRecord[] = Array.from({ length: 31 }, (_, i) => {
   const d = i + 1;
@@ -179,21 +167,47 @@ const LEGEND_ITEMS: Array<{ label: AttendanceDayStatus; dotClass: string }> = [
 ];
 
 const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["November 2026", "December 2026", "January 2027"];
+const MONTH_OPTIONS = [
+  { label: "November 2026", month: 11, year: 2026 },
+  { label: "December 2026", month: 12, year: 2026 },
+  { label: "January 2027", month: 1, year: 2027 },
+];
 
 export default function EmployeeAttendancePage() {
   const router = useRouter();
   const detailCardRef = useRef<HTMLDivElement | null>(null);
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const [monthIdx, setMonthIdx] = useState(1); // December 2026
-  const [selectedDay, setSelectedDay] = useState<DayRecord>(
-    DECEMBER_RECORDS[28] // 29 Dec 2026
+  const [selectedDayNum, setSelectedDayNum] = useState(29);
+
+  const currentMonthObj = MONTH_OPTIONS[monthIdx];
+  const selectedMonth = currentMonthObj.label;
+
+  const {
+    days: apiDays,
+    isLoading,
+    isError,
+    error,
+  } = useAttendanceCalendar(currentMonthObj.month, currentMonthObj.year);
+
+  const records = useMemo(
+    () => (apiDays && apiDays.length > 0 ? apiDays : DECEMBER_RECORDS),
+    [apiDays]
   );
 
-  const selectedMonth = MONTHS[monthIdx];
+  const selectedDay = useMemo(
+    () => records.find((r) => r.day === selectedDayNum) || records[0],
+    [records, selectedDayNum]
+  );
+
+  const leadingEmptyDays = new Date(
+    currentMonthObj.year,
+    currentMonthObj.month - 1,
+    1
+  ).getDay();
 
   const handleSelectFromList = (rec: DayRecord) => {
-    setSelectedDay(rec);
+    setSelectedDayNum(rec.day);
     setViewMode("calendar");
     requestAnimationFrame(() => {
       detailCardRef.current?.scrollIntoView({
@@ -284,9 +298,9 @@ export default function EmployeeAttendancePage() {
               aria-label="Select Month"
               className="appearance-none bg-transparent py-1 pl-3 pr-7 text-sm font-bold text-[#14243B] outline-none cursor-pointer"
             >
-              {MONTHS.map((m, idx) => (
-                <option key={m} value={idx}>
-                  {m}
+              {MONTH_OPTIONS.map((m, idx) => (
+                <option key={m.label} value={idx}>
+                  {m.label}
                 </option>
               ))}
             </select>
@@ -295,9 +309,9 @@ export default function EmployeeAttendancePage() {
 
           <button
             type="button"
-            disabled={monthIdx === MONTHS.length - 1}
+            disabled={monthIdx === MONTH_OPTIONS.length - 1}
             onClick={() =>
-              setMonthIdx((i) => Math.min(MONTHS.length - 1, i + 1))
+              setMonthIdx((i) => Math.min(MONTH_OPTIONS.length - 1, i + 1))
             }
             aria-label="Next month"
             className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-50 text-[#B47B14] transition hover:bg-amber-100 disabled:opacity-40"
@@ -305,6 +319,22 @@ export default function EmployeeAttendancePage() {
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+
+        {isLoading && (
+          <div className="flex items-center gap-2 rounded-2xl border border-[#E8DFCE] bg-white/90 px-4 py-2.5 text-xs font-medium text-[#14243B] shadow-xs">
+            <Loader2 className="h-4 w-4 animate-spin text-[#B47B14]" />
+            <span>Loading {selectedMonth} attendance calendar...</span>
+          </div>
+        )}
+
+        {isError && (
+          <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>
+              {error?.message || "Failed to load monthly attendance calendar."}
+            </span>
+          </div>
+        )}
 
         {/* Calendar or List View */}
         {viewMode === "calendar" ? (
@@ -318,18 +348,22 @@ export default function EmployeeAttendancePage() {
             ))}
           </div>
 
-          {/* Days Grid (Dec 1, 2026 starts on Tuesday -> 2 leading empty slots) */}
+          {/* Days Grid */}
           <div className="mt-2 grid grid-cols-7 gap-2 justify-items-center">
-            <div className="h-10 w-10 rounded-full bg-slate-50/70" />
-            <div className="h-10 w-10 rounded-full bg-slate-50/70" />
+            {Array.from({ length: leadingEmptyDays }).map((_, idx) => (
+              <div
+                key={`empty-${idx}`}
+                className="h-10 w-10 rounded-full bg-slate-50/70"
+              />
+            ))}
 
-            {DECEMBER_RECORDS.map((rec) => {
+            {records.map((rec) => {
               const isSelected = selectedDay.day === rec.day;
               return (
                 <button
                   key={rec.day}
                   type="button"
-                  onClick={() => setSelectedDay(rec)}
+                  onClick={() => setSelectedDayNum(rec.day)}
                   className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition ${
                     isSelected
                       ? "bg-gradient-to-br from-[#B47B14] to-[#D99B26] text-white shadow-md ring-2 ring-[#D99B26]/40 ring-offset-1"
@@ -340,9 +374,6 @@ export default function EmployeeAttendancePage() {
                 </button>
               );
             })}
-
-            <div className="h-10 w-10 rounded-full bg-slate-50/70" />
-            <div className="h-10 w-10 rounded-full bg-slate-50/70" />
           </div>
 
           {/* All 11 Status Legend Items */}
@@ -362,8 +393,12 @@ export default function EmployeeAttendancePage() {
         </div>
         ) : (
           <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
-            {[...DECEMBER_RECORDS].reverse().map((rec) => {
-              const weekdayIdx = new Date(2026, 11, rec.day).getDay();
+            {[...records].reverse().map((rec) => {
+              const weekdayIdx = new Date(
+                currentMonthObj.year,
+                currentMonthObj.month - 1,
+                rec.day
+              ).getDay();
               const weekdayLabel = WEEKDAYS_SHORT[weekdayIdx];
               const isSelected = selectedDay.day === rec.day;
 
@@ -440,7 +475,7 @@ export default function EmployeeAttendancePage() {
             <span className="text-sm font-bold text-[#14243B] text-right">
               {selectedDay.checkIn === "—"
                 ? "—"
-                : `${String(selectedDay.day).padStart(2, "0")}/12/2026, ${selectedDay.checkIn}`}
+                : `${String(selectedDay.day).padStart(2, "0")}/${String(currentMonthObj.month).padStart(2, "0")}/${currentMonthObj.year}, ${selectedDay.checkIn}`}
             </span>
           </div>
 
@@ -457,7 +492,7 @@ export default function EmployeeAttendancePage() {
             <span className="text-sm font-bold text-[#14243B] text-right">
               {selectedDay.checkOut === "—"
                 ? "—"
-                : `${String(selectedDay.day).padStart(2, "0")}/12/2026, ${selectedDay.checkOut}`}
+                : `${String(selectedDay.day).padStart(2, "0")}/${String(currentMonthObj.month).padStart(2, "0")}/${currentMonthObj.year}, ${selectedDay.checkOut}`}
             </span>
           </div>
 

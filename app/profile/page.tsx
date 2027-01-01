@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMember } from "../context/MemberContext";
+import { useAuthMe } from "../hooks/useAuthMe";
+import { AuthUser } from "../lib/api";
 import { TEAM_DEFINITIONS } from "../data/memberDashboardData";
 import { EmployeeProfile } from "../types/memberDashboard";
 import {
@@ -21,20 +24,39 @@ import {
   KeyRound,
   Save,
   Building2,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
-import router from "next/router";
 
 type ProfileTab = "details" | "security" | "notifications";
 
 export default function ProfilePage() {
-  const router = useRouter();
   const { currentEmployee } = useMember();
+  const { adminUser, isLoading, isError, error } = useAuthMe();
+
   return (
-    <ProfileContent key={currentEmployee.id} employee={currentEmployee} />
+    <ProfileContent
+      key={`${currentEmployee.id}-${adminUser?.id ?? "guest"}`}
+      employee={currentEmployee}
+      adminUser={adminUser}
+      authLoading={isLoading}
+      authError={isError ? error?.message || "Failed to load profile" : null}
+    />
   );
 }
 
-function ProfileContent({ employee }: { employee: EmployeeProfile }) {
+function ProfileContent({
+  employee,
+  adminUser,
+  authLoading,
+  authError,
+}: {
+  employee: EmployeeProfile;
+  adminUser: AuthUser | null;
+  authLoading: boolean;
+  authError: string | null;
+}) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<ProfileTab>("details");
   const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -43,7 +65,22 @@ function ProfileContent({ employee }: { employee: EmployeeProfile }) {
   const teamNames = employee.teams.map((t) => TEAM_DEFINITIONS[t].name);
 
   const [profile, setProfile] = useState(() =>
-    employee.isAdmin
+    adminUser
+      ? {
+          fullName: adminUser.name,
+          designation: adminUser.role || "Admin",
+          barCouncilNo: adminUser.organization_id
+            ? `ORG-${adminUser.organization_id}`
+            : "MAH/4582/2014",
+          email: adminUser.email,
+          phone: adminUser.phone || "+91 98230 00101",
+          chamberAddress:
+            "Suite 402, Nyay Chambers, Shivajinagar, Pune - 411005",
+          courts: "Bombay High Court, District & Sessions Court Pune",
+          experience: "LegalDesk Practice",
+          bio: `${adminUser.role || "Admin"} account for LegalDesk CRM.`,
+        }
+      : employee.isAdmin
       ? {
           fullName: "Adv. Rajesh Kumar",
           designation: "Managing Partner",
@@ -129,6 +166,29 @@ function ProfileContent({ employee }: { employee: EmployeeProfile }) {
         </div>
       )}
 
+      {/* Auth Me Loading / Error State */}
+      {authLoading && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#E6DFCE] bg-white/85 px-4 py-3 text-sm font-medium text-[#14243B] shadow-xs">
+          <Loader2 className="h-4 w-4 animate-spin text-[#B47B14]" />
+          <span>Fetching logged-in admin profile...</span>
+        </div>
+      )}
+
+      {authError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 shadow-xs">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{authError}</span>
+          </div>
+          <Link
+            href="/login"
+            className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+          >
+            Sign In
+          </Link>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
@@ -159,9 +219,13 @@ function ProfileContent({ employee }: { employee: EmployeeProfile }) {
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
             <div className="relative h-22 w-22 shrink-0">
               <div className="flex h-22 w-22 items-center justify-center overflow-hidden rounded-full border-2 border-[#D99B26] bg-[#14243B] text-xl font-bold text-[#D99B26] shadow-sm">
-                {customAvatarUrl || employee.isAdmin ? (
+                {customAvatarUrl || adminUser?.profile_image || employee.isAdmin ? (
                   <img
-                    src={customAvatarUrl || "/images/adv-1.jpg"}
+                    src={
+                      customAvatarUrl ||
+                      adminUser?.profile_image ||
+                      "/images/adv-1.jpg"
+                    }
                     alt={profile.fullName}
                     className="h-full w-full object-cover object-top"
                   />
