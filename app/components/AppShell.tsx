@@ -2,9 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Phone,
+  GitBranch,
   ChevronRight,
   ChevronLeft,
   MapPin,
@@ -56,6 +57,7 @@ const NAV_ITEMS = [
   { href: "/cases", label: "Cases", icon: CasesIcon },
   { href: "/hearings", label: "Hearings & Calendar", icon: CalendarIcon },
   { href: "/roles-permissions", label: "Roles & Permissions", icon: ShieldCheck },
+  { href: "/workflow", label: "Workflow Engine", icon: GitBranch },
   { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
   { href: "/regularization", label: "Regularization", icon: ClipboardCheck },
@@ -87,7 +89,15 @@ const SERVICES_ITEMS: Array<{
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token && pathname !== "/login") {
+      router.replace("/login");
+    }
+  }, [pathname, router]);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [activeService, setActiveService] = useState(SERVICES_ITEMS[0].label);
   const [showNavbar, setShowNavbar] = useState(true);
@@ -148,6 +158,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     addCase,
     updateCase,
   } = useCRM();
+
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
 
   if (pathname === "/login") {
     return <>{children}</>;
