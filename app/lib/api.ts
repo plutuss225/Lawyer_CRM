@@ -214,9 +214,39 @@ export async function fetchAuthMe(): Promise<AuthUser> {
     (response as { user?: AuthUser; data?: AuthUser }).data ??
     (response as AuthUser);
 
+  const rawAny = raw as AuthUser & {
+    organizationId?: string | number;
+    org_id?: string | number;
+    organization?: { id?: string | number };
+  };
+
+  let orgId =
+    rawAny.organization_id ??
+    rawAny.organizationId ??
+    rawAny.org_id ??
+    rawAny.organization?.id ??
+    "";
+
+  if (!orgId && typeof window !== "undefined") {
+    const token = localStorage.getItem("token");
+    if (token && token.includes(".")) {
+      try {
+        const payload = JSON.parse(atob(token.split(".")[1]));
+        orgId =
+          payload.organization_id ??
+          payload.organizationId ??
+          payload.org_id ??
+          "";
+      } catch {
+        // ignore malformed token
+      }
+    }
+  }
+
   const normalized: AuthUser = {
     ...raw,
     name: raw.name || raw.full_name || "Admin",
+    organization_id: String(orgId || ""),
     profile_image: normalizeProfileImage(raw.profile_image),
   };
 
@@ -514,5 +544,441 @@ export async function fetchUsers(
   const qs = query.toString();
   return apiFetch<FetchUsersResponse>(`/api/users${qs ? `?${qs}` : ""}`, {
     method: "GET",
+  });
+}
+
+export interface EmployeeRegularizationPayload {
+  date: string;
+  requested_check_in: string;
+  requested_check_out: string;
+  reason: string;
+}
+
+export interface EmployeeRegularizationApiRecord {
+  id?: string | number;
+  date?: string;
+  attendance_date?: string;
+  requested_check_in?: string;
+  requested_check_out?: string;
+  login_time?: string;
+  logout_time?: string;
+  reason?: string;
+  status?: string;
+}
+
+export interface EmployeeRegularizationResponse {
+  status?: string;
+  message?: string;
+  data?: EmployeeRegularizationApiRecord;
+  regularization?: EmployeeRegularizationApiRecord;
+}
+
+export async function submitEmployeeRegularization(
+  payload: EmployeeRegularizationPayload
+): Promise<EmployeeRegularizationResponse> {
+  return apiFetch<EmployeeRegularizationResponse>(
+    "/api/regularization/employee",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function fetchEmployeeRegularizations(): Promise<
+  | EmployeeRegularizationApiRecord[]
+  | {
+      records?: EmployeeRegularizationApiRecord[];
+      requests?: EmployeeRegularizationApiRecord[];
+      regularizations?: EmployeeRegularizationApiRecord[];
+      data?: EmployeeRegularizationApiRecord[];
+    }
+> {
+  return apiFetch("/api/regularization/employee", { method: "GET" });
+}
+
+export interface AdminRegularizationApiRecord {
+  id?: string | number;
+  user_id?: string | number;
+  employee_name?: string;
+  full_name?: string;
+  name?: string;
+  date?: string;
+  attendance_date?: string;
+  request_type?: string;
+  type?: string;
+  requested_check_in?: string;
+  requested_check_out?: string;
+  login_time?: string;
+  logout_time?: string;
+  reason?: string;
+  status?: string;
+  user?: {
+    id?: string | number;
+    name?: string;
+    full_name?: string;
+  };
+}
+
+export interface AdminRegularizationsResponse {
+  status?: string;
+  regularizations?: AdminRegularizationApiRecord[];
+  records?: AdminRegularizationApiRecord[];
+  requests?: AdminRegularizationApiRecord[];
+  data?: AdminRegularizationApiRecord[];
+  total?: number;
+  total_records?: number;
+  totalPages?: number;
+  total_pages?: number;
+  page?: number;
+  limit?: number;
+  pagination?: {
+    total?: number;
+    total_records?: number;
+    totalPages?: number;
+    total_pages?: number;
+    page?: number;
+    limit?: number;
+  };
+}
+
+export async function fetchAdminRegularizations(params: {
+  status?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<AdminRegularizationsResponse> {
+  const qs = new URLSearchParams();
+  if (
+    params.status &&
+    params.status !== "All" &&
+    params.status !== "All Statuses"
+  ) {
+    qs.set("status", params.status);
+  }
+  if (params.search && params.search.trim()) {
+    qs.set("search", params.search.trim());
+  }
+  qs.set("page", String(params.page ?? 1));
+  qs.set("limit", String(params.limit ?? 10));
+
+  const queryStr = qs.toString();
+  return apiFetch<AdminRegularizationsResponse>(
+    `/api/regularization/admin?${queryStr}`,
+    { method: "GET" }
+  );
+}
+
+export interface ApproveRegularizationPayload {
+  status?: "Approved" | "Rejected";
+  admin_remark?: string;
+}
+
+export interface ApproveRegularizationResponse {
+  status?: string;
+  message?: string;
+  data?: AdminRegularizationApiRecord;
+}
+
+export async function approveAdminRegularization(
+  id: string,
+  payload: ApproveRegularizationPayload = { status: "Approved" }
+): Promise<ApproveRegularizationResponse> {
+  return apiFetch<ApproveRegularizationResponse>(
+    `/api/regularization/admin/${encodeURIComponent(id)}/approve`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export interface RejectRegularizationPayload {
+  review_note: string;
+}
+
+export async function rejectAdminRegularization(
+  id: string,
+  payload: RejectRegularizationPayload
+): Promise<ApproveRegularizationResponse> {
+  return apiFetch<ApproveRegularizationResponse>(
+    `/api/regularization/admin/${encodeURIComponent(id)}/reject`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export interface ShiftApiRecord {
+  id?: string | number;
+  organization_id?: string | number;
+  name?: string;
+  shift_name?: string;
+  start_time?: string;
+  startTime?: string;
+  end_time?: string;
+  endTime?: string;
+  grace_period_minutes?: number;
+  gracePeriodMinutes?: number;
+  week_off_days?: string[];
+  weekOffs?: string[];
+  is_active?: boolean | number;
+  isActive?: boolean | number;
+  status?: string;
+}
+
+export interface CreateShiftPayload {
+  organization_id: string;
+  shift_name: string;
+  start_time: string;
+  end_time: string;
+  grace_period_minutes: number;
+  week_off_days: string[];
+  is_active?: boolean;
+}
+
+export function getStoredOrganizationId(): string {
+  if (typeof window === "undefined") return "";
+  const direct = localStorage.getItem("organization_id");
+  if (direct) return direct;
+
+  const rawUser = localStorage.getItem("user");
+  if (rawUser) {
+    try {
+      const parsed = JSON.parse(rawUser);
+      const id =
+        parsed?.organization_id ??
+        parsed?.organizationId ??
+        parsed?.org_id ??
+        parsed?.organization?.id;
+      if (id !== undefined && id !== null && id !== "") return String(id);
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+
+  const token = localStorage.getItem("token");
+  if (token && token.includes(".")) {
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      const id =
+        payload?.organization_id ??
+        payload?.organizationId ??
+        payload?.org_id;
+      if (id !== undefined && id !== null && id !== "") return String(id);
+    } catch {
+      // ignore invalid JWT
+    }
+  }
+  return "";
+}
+
+export interface CreateShiftResponse {
+  status?: string;
+  message?: string;
+  shift?: ShiftApiRecord;
+  data?: ShiftApiRecord;
+}
+
+export interface FetchShiftsResponse {
+  status?: string;
+  shifts?: ShiftApiRecord[];
+  data?: ShiftApiRecord[];
+}
+
+export async function fetchShifts(): Promise<
+  FetchShiftsResponse | ShiftApiRecord[]
+> {
+  return apiFetch<FetchShiftsResponse | ShiftApiRecord[]>("/api/shifts", {
+    method: "GET",
+  });
+}
+
+export async function createShift(
+  payload: CreateShiftPayload
+): Promise<CreateShiftResponse> {
+  return apiFetch<CreateShiftResponse>("/api/shifts", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateShift(
+  id: string,
+  payload: Partial<CreateShiftPayload>
+): Promise<CreateShiftResponse> {
+  return apiFetch<CreateShiftResponse>(
+    `/api/shifts/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function deleteShift(
+  id: string
+): Promise<{ status?: string; message?: string }> {
+  return apiFetch(`/api/shifts/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export interface AssignShiftPayload {
+  shift_id: string;
+  user_id?: string;
+  user_ids?: string[];
+}
+
+export async function assignShift(
+  payload: AssignShiftPayload
+): Promise<{ status?: string; message?: string }> {
+  return apiFetch("/api/shifts/assign", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface ApplyLeavePayload {
+  user_id: string | number;
+  leave_type: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
+}
+
+export interface EmployeeLeaveApiRecord {
+  id?: string | number;
+  user_id?: string | number;
+  leave_type?: string;
+  leaveType?: string;
+  start_date?: string;
+  startDate?: string;
+  end_date?: string;
+  endDate?: string;
+  total_days?: number;
+  days?: number;
+  reason?: string;
+  status?: string;
+}
+
+export interface ApplyLeaveResponse {
+  status?: string;
+  message?: string;
+  leave?: EmployeeLeaveApiRecord;
+  data?: EmployeeLeaveApiRecord;
+}
+
+export async function applyEmployeeLeave(
+  payload: ApplyLeavePayload
+): Promise<ApplyLeaveResponse> {
+  return apiFetch<ApplyLeaveResponse>("/api/leaves/apply", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchEmployeeLeaves(): Promise<
+  | EmployeeLeaveApiRecord[]
+  | {
+      leaves?: EmployeeLeaveApiRecord[];
+      records?: EmployeeLeaveApiRecord[];
+      data?: EmployeeLeaveApiRecord[];
+    }
+> {
+  return apiFetch("/api/leaves/my", { method: "GET" });
+}
+
+export interface AdminLeaveApiRecord {
+  id?: string | number;
+  user_id?: string | number;
+  employee_name?: string;
+  full_name?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  department?: string;
+  leave_type?: string;
+  leaveType?: string;
+  start_date?: string;
+  startDate?: string;
+  end_date?: string;
+  endDate?: string;
+  total_days?: number;
+  days?: number;
+  reason?: string;
+  status?: string;
+  created_at?: string;
+  applied_on?: string;
+  admin_note?: string;
+  rejection_reason?: string;
+  user?: {
+    id?: string | number;
+    name?: string;
+    full_name?: string;
+    email?: string;
+    role?: string;
+    department?: string;
+  };
+}
+
+export interface AdminLeavesResponse {
+  status?: string;
+  leaves?: AdminLeaveApiRecord[];
+  records?: AdminLeaveApiRecord[];
+  data?: AdminLeaveApiRecord[];
+  pagination?: {
+    total?: number;
+    total_records?: number;
+    total_pages?: number;
+    totalPages?: number;
+    page?: number;
+    limit?: number;
+  };
+}
+
+export async function fetchAdminLeaves(params: {
+  status?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<AdminLeavesResponse> {
+  const qs = new URLSearchParams();
+  if (
+    params.status &&
+    params.status !== "All" &&
+    params.status !== "All Statuses"
+  ) {
+    qs.set("status", params.status);
+  }
+  if (params.search && params.search.trim()) {
+    qs.set("search", params.search.trim());
+  }
+  qs.set("page", String(params.page ?? 1));
+  qs.set("limit", String(params.limit ?? 10));
+
+  return apiFetch<AdminLeavesResponse>(`/api/leaves/admin?${qs.toString()}`, {
+    method: "GET",
+  });
+}
+
+export async function approveAdminLeave(
+  id: string,
+  admin_remark?: string
+): Promise<{ status?: string; message?: string; data?: AdminLeaveApiRecord }> {
+  return apiFetch(`/api/leaves/admin/${encodeURIComponent(id)}/approve`, {
+    method: "PUT",
+    body: JSON.stringify(admin_remark ? { admin_remark } : {}),
+  });
+}
+
+export async function rejectAdminLeave(
+  id: string,
+  rejection_reason: string
+): Promise<{ status?: string; message?: string; data?: AdminLeaveApiRecord }> {
+  return apiFetch(`/api/leaves/admin/${encodeURIComponent(id)}/reject`, {
+    method: "PUT",
+    body: JSON.stringify({ rejection_reason }),
   });
 }
