@@ -434,6 +434,29 @@ export async function logFieldLocation(
   });
 }
 
+export interface ApiClientPayload {
+  client_type: "individual" | "corporate";
+  client_name: string;
+  mobile_number: string;
+  email: string;
+  address: string;
+  requirement_type: "document" | "case";
+  document_type?: string;
+  case_type?: string;
+  workflow_template_id?: string;
+}
+
+export async function getClients() {
+  return apiFetch<{ data?: any[]; clients?: any[] }>("/api/clients");
+}
+
+export async function createClient(payload: ApiClientPayload) {
+  return apiFetch("/api/clients", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export interface FieldLocationApiRecord {
   id?: string | number;
   user_id?: string | number;
@@ -609,6 +632,162 @@ export async function submitEmployeeRegularization(
 ): Promise<EmployeeRegularizationResponse> {
   return apiFetch<EmployeeRegularizationResponse>(
     "/api/regularization/employee",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function updateClient(id: string | number, payload: Partial<ApiClientPayload>) {
+  return apiFetch(`/api/clients/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteClient(id: string | number) {
+  return apiFetch(`/api/clients/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getWorkflows() {
+  return apiFetch<{ data?: any[]; templates?: any[]; workflows?: any[] }>(
+    "/api/workflow-engine/templates"
+  );
+}
+
+export async function getWorkflowById(id: string | number) {
+  return apiFetch(`/api/workflow-engine/templates/${id}`);
+}
+
+export async function createWorkflow(payload: unknown) {
+  return apiFetch("/api/workflow-engine/templates", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateWorkflow(id: string | number, payload: unknown) {
+  return apiFetch(`/api/workflow-engine/templates/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteWorkflow(id: string | number) {
+  return apiFetch(`/api/workflow-engine/templates/${id}`, {
+    method: "DELETE",
+  });
+}
+
+// Client Requirement & Quotations
+export async function setClientRequirement(
+  clientId: string | number,
+  payload: {
+    requirement_type: "document" | "case";
+    document_type?: string;
+    case_type?: string;
+    workflow_template_id?: string;
+  }
+) {
+  return apiFetch(`/api/clients/${clientId}/requirement`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function createQuotation(payload: {
+  client_id: string | number;
+  items: Array<{ title: string; amount: number }>;
+  total_amount: number;
+  payment_phases?: Array<{ payment_step: string; amount: number }>;
+}) {
+  return apiFetch("/api/quotations", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function sendQuotation(quotationId: string | number) {
+  return apiFetch(`/api/quotations/${quotationId}/send`, {
+    method: "PATCH",
+  });
+}
+
+export async function recordQuotationPayment(
+  quotationId: string | number,
+  payload: { payment_step: string; amount: number }
+) {
+  return apiFetch(`/api/quotations/${quotationId}/payments`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function startQuotationWorkflow(quotationId: string | number) {
+  return apiFetch(`/api/quotations/${quotationId}/start-workflow`, {
+    method: "POST",
+  });
+}
+
+// Employee Execution ("My Work")
+export async function getMyWorkTasks() {
+  return apiFetch<{ data?: any[]; tasks?: any[] }>("/api/tasks/my-work");
+}
+
+export async function acceptTask(taskId: string | number) {
+  return apiFetch(`/api/tasks/${taskId}/accept`, { method: "PATCH" });
+}
+
+export async function startTask(taskId: string | number) {
+  return apiFetch(`/api/tasks/${taskId}/start`, { method: "PATCH" });
+}
+
+export async function reassignTask(
+  taskId: string | number,
+  payload: { employee_id: string | number }
+) {
+  return apiFetch(`/api/tasks/${taskId}/reassign`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+// Stage Submission, File Verification, Review & Instance Progress
+export async function submitStageInstance(
+  stageInstanceId: string | number,
+  form_data: Record<string, unknown>
+) {
+  return apiFetch(
+    `/api/workflow-engine/stage-instances/${stageInstanceId}/submit`,
+    {
+      method: "POST",
+      body: JSON.stringify({ form_data }),
+    }
+  );
+}
+
+export async function verifyStageFile(
+  fileId: string | number,
+  payload: { status: "verified" | "rejected"; verification_note?: string }
+) {
+  return apiFetch(`/api/workflow-engine/stage-files/${fileId}/verify`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function reviewStageInstance(
+  stageInstanceId: string | number,
+  payload: {
+    decision: "approved" | "correction_required" | "rejected";
+    note?: string;
+  }
+) {
+  return apiFetch(
+    `/api/workflow-engine/stage-instances/${stageInstanceId}/review`,
     {
       method: "POST",
       body: JSON.stringify(payload),
@@ -1207,4 +1386,8 @@ export async function rejectAdminLeave(
     method: "PUT",
     body: JSON.stringify({ rejection_reason }),
   });
+}
+
+export async function getWorkflowInstance(instanceId: string | number) {
+  return apiFetch(`/api/workflow-engine/instances/${instanceId}`);
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createClient, getWorkflows } from "../lib/api";
 import {
   Advocate,
   CaseRecord,
@@ -48,7 +51,72 @@ export default function AddClientCaseModal({
   const [clientPhone, setClientPhone] = useState("");
   const [clientEmail, setClientEmail] = useState("");
   const [purpose, setPurpose] = useState<"case" | "document">("case");
-  const [documentToBuild, setDocumentToBuild] = useState("Agreement to Sale");
+  const [clientType, setClientType] = useState<"individual" | "corporate">("individual");
+  const [clientAddress, setClientAddress] = useState("");
+  const [workflowTemplateId, setWorkflowTemplateId] = useState("");
+  const [buildDocCategory, setBuildDocCategory] = useState("Real Estate Documents");
+  const [documentToBuild, setDocumentToBuild] = useState("");
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: workflowsData } = useQuery({
+    queryKey: ["workflows"],
+    queryFn: getWorkflows,
+    retry: false,
+  });
+
+  const availableWorkflows: Array<{
+    id: string;
+    documentType: string;
+    category: string;
+  }> = React.useMemo(() => {
+    const raw = Array.isArray(workflowsData)
+      ? workflowsData
+      : workflowsData?.data ?? workflowsData?.workflows ?? [];
+    return raw.map((w: any) => ({
+      id: String(w.id),
+      documentType: w.documentType ?? w.document_type ?? w.name ?? "Workflow",
+      category: w.category ?? "Real Estate Documents",
+    }));
+  }, [workflowsData]);
+
+  const categoryWorkflows = React.useMemo(
+    () => availableWorkflows.filter((w) => w.category === buildDocCategory),
+    [availableWorkflows, buildDocCategory]
+  );
+
+  React.useEffect(() => {
+    if (purpose === "document" && categoryWorkflows.length > 0) {
+      const first = categoryWorkflows[0];
+      if (!categoryWorkflows.some((w) => w.documentType === documentToBuild)) {
+        setDocumentToBuild(first.documentType);
+        setWorkflowTemplateId(first.id);
+        setCaseTitle(`${buildDocCategory} — ${first.documentType}`);
+      }
+    }
+  }, [purpose, categoryWorkflows, buildDocCategory, documentToBuild]);
+
+  const createClientMutation = useMutation({
+    mutationFn: createClient,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      if (purpose === "document") {
+        const categoryRouteMap: Record<string, string> = {
+          "Real Estate Documents": "/real-estate-documents",
+          "Legal Agreement & Contracts": "/legal-agreements",
+          "Personal & Family Documents": "/personal-family-documents",
+          "Society & Community Documents": "/society-documents",
+          "Notice & Public Documents": "/notice-public-documents",
+          "Court & Legal Proceeding": "/court-legal-proceeding",
+          "Financial & Security Documents": "/financial-security-documents",
+          Other: "/other-documents",
+        };
+        const targetRoute =
+          categoryRouteMap[buildDocCategory] || "/real-estate-documents";
+        onClose();
+        router.push(targetRoute);
+      }
+    },
+  });
   const [caseTitle, setCaseTitle] = useState("");
   const [caseNumber, setCaseNumber] = useState("");
   const [court, setCourt] = useState("District Court");
@@ -116,6 +184,18 @@ export default function AddClientCaseModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientName.trim() || !caseTitle.trim()) return;
+
+    createClientMutation.mutate({
+      client_type: clientType,
+      client_name: clientName.trim(),
+      mobile_number: clientPhone.trim() || "+91-9876543210",
+      email: clientEmail.trim() || "user@example.com",
+      address: clientAddress.trim() || "Pune, Maharashtra",
+      requirement_type: purpose === "document" ? "document" : "case",
+      document_type: purpose === "document" ? documentToBuild : undefined,
+      case_type: purpose === "case" ? caseType : undefined,
+      workflow_template_id: purpose === "document" ? workflowTemplateId : undefined,
+    });
 
     const caseId = `case-${Date.now()}`;
     const today = new Date().toISOString().split("T")[0];
@@ -235,28 +315,61 @@ export default function AddClientCaseModal({
               </button>
             </div>
             {purpose === "document" && (
-              <div className="mt-3">
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Document to Build
-                </label>
-                <select
-                  value={documentToBuild}
-                  onChange={(e) => {
-                    setDocumentToBuild(e.target.value);
-                    setCaseTitle(`Document Build: ${e.target.value}`);
-                  }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#14243B] outline-none focus:border-[#CA8E1F]"
-                >
-                  <option>Agreement to Sale</option>
-                  <option>Deed of Conveyance</option>
-                  <option>Affidavit</option>
-                  <option>Gift Deed</option>
-                  <option>Will</option>
-                  <option>Lease Deed</option>
-                  <option>MOU</option>
-                  <option>Power of Attorney</option>
-                  <option>RERA Complaint</option>
-                </select>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Document Category
+                  </label>
+                  <select
+                    value={buildDocCategory}
+                    onChange={(e) => {
+                      const cat = e.target.value;
+                      setBuildDocCategory(cat);
+                      const firstDoc =
+                        categoryWorkflows[0]?.documentType || "Sale Deed";
+                      setDocumentToBuild(firstDoc);
+                      setCaseTitle(`${cat} — ${firstDoc}`);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#14243B] outline-none focus:border-[#CA8E1F]"
+                  >
+                    <option>Real Estate Documents</option>
+                    <option>Legal Agreement &amp; Contracts</option>
+                    <option>Personal &amp; Family Documents</option>
+                    <option>Society &amp; Community Documents</option>
+                    <option>Notice &amp; Public Documents</option>
+                    <option>Court &amp; Legal Proceeding</option>
+                    <option>Financial &amp; Security Documents</option>
+                    <option>Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Document to Build (Workflow)
+                  </label>
+                  <select
+                    value={documentToBuild}
+                    onChange={(e) => {
+                      const selectedName = e.target.value;
+                      setDocumentToBuild(selectedName);
+                      setCaseTitle(`${buildDocCategory} — ${selectedName}`);
+                      const match = categoryWorkflows.find(
+                        (w) => w.documentType === selectedName
+                      );
+                      if (match) setWorkflowTemplateId(match.id);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#14243B] outline-none focus:border-[#CA8E1F]"
+                  >
+                    {categoryWorkflows.length === 0 ? (
+                      <option value="">No workflows in this category</option>
+                    ) : (
+                      categoryWorkflows.map((wf) => (
+                        <option key={wf.id} value={wf.documentType}>
+                          {wf.documentType}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
               </div>
             )}
           </div>
@@ -277,7 +390,7 @@ export default function AddClientCaseModal({
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
-                Case Title *
+                {purpose === "document" ? "Document Title *" : "Case Title *"}
               </label>
               <input
                 type="text"
@@ -431,60 +544,38 @@ export default function AddClientCaseModal({
               </>
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#E8DFCE] bg-[#FAF7F0]/60 p-4">
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
-                    Document Category
+                    Client Type
                   </label>
-                  <select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none">
-                    <option>Real Estate Documents</option>
-                    <option>Legal Agreement &amp; Contracts</option>
-                    <option>Personal &amp; Family Documents</option>
-                    <option>Society &amp; Community Documents</option>
-                    <option>Notice &amp; Public Documents</option>
-                    <option>Court &amp; Legal Proceeding</option>
-                    <option>Financial &amp; Security Documents</option>
-                    <option>Other</option>
+                  <select
+                    value={clientType}
+                    onChange={(e) =>
+                      setClientType(e.target.value as "individual" | "corporate")
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none"
+                  >
+                    <option value="individual">Individual</option>
+                    <option value="corporate">Corporate</option>
                   </select>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
-                    Initial Stage
-                  </label>
-                  <select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none">
-                    <option>Billing</option>
-                    <option>Quotation</option>
-                    <option>Draft Preparation</option>
-                    <option>Approval</option>
-                    <option>In Review</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
-                    Est. Completion
+                    Address
                   </label>
                   <input
                     type="text"
-                    defaultValue="7 Days"
-                    placeholder="e.g. 5 Days, 2 Weeks"
+                    value={clientAddress}
+                    onChange={(e) => setClientAddress(e.target.value)}
+                    placeholder="e.g. Baner, Pune, Maharashtra"
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
-                    Assigned Employee
-                  </label>
-                  <select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#CA8E1F] focus:outline-none">
-                    {advocates.map((adv) => (
-                      <option key={adv.id} value={adv.id}>
-                        {adv.name}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
             )}
 
-          {/* Hearing & Proceedings */}
+          {/* Hearing & Proceedings (Case only) */}
+          {purpose === "case" && (<>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
               Hearing Date, Proceedings &amp; Next Hearing
@@ -606,6 +697,7 @@ export default function AddClientCaseModal({
               </div>
             )}
           </div>
+          </>)}
 
           <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-4">
             <button

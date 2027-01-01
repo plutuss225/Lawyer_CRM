@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getWorkflows } from "../lib/api";
 import DocumentClientDetailDialog, { DocBuildStage, EditClientDialog, HoldReasonDialog } from "../components/DocumentClientDetailDialog";
 import { getStagesForCategory, getStageStyle } from "../data/documentProcessStages";
 import {
@@ -196,6 +198,8 @@ const CLIENTS_DATA: ClientDocCard[] = [
 ];
 
 export default function RealEstateDocumentsPage() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [docSearch, setDocSearch] = useState("");
   const [clientSearch, setClientSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -208,10 +212,39 @@ export default function RealEstateDocumentsPage() {
   const [holdTarget, setHoldTarget] = useState<{ client: ClientDocCard; holdType: "Hold" | "Hold by Client" } | null>(null);
   const selectedClient = useMemo(() => clients.find((cl) => cl.id === selectedClientId) ?? null, [clients, selectedClientId]);
 
+  const { data: workflowsData } = useQuery({
+    queryKey: ["workflows"],
+    queryFn: getWorkflows,
+    retry: false,
+  });
+
+  const apiWorkflows = useMemo(() => {
+    const raw = Array.isArray(workflowsData)
+      ? workflowsData
+      : (workflowsData as any)?.data ??
+        (workflowsData as any)?.templates ??
+        (workflowsData as any)?.workflows ??
+        [];
+    return raw.map((w: any) => ({
+      id: String(w.id),
+      name: w.documentType ?? w.document_type ?? w.name ?? w.title ?? "Workflow",
+      stages: Array.isArray(w.stages)
+        ? w.stages.map((s: any) => s.name ?? s.stage_name ?? String(s))
+        : [],
+    }));
+  }, [workflowsData]);
+
+  const sidebarCategories = useMemo(() => {
+    if (mounted && apiWorkflows.length > 0) {
+      return apiWorkflows.map((w: any) => w.name as string);
+    }
+    return DOCUMENT_CATEGORIES;
+  }, [mounted, apiWorkflows]);
+
   const filteredCategories = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
-    return DOCUMENT_CATEGORIES.filter((c) => !q || c.toLowerCase().includes(q));
-  }, [docSearch]);
+    return sidebarCategories.filter((c: string) => !q || c.toLowerCase().includes(q));
+  }, [docSearch, sidebarCategories]);
 
   const filteredClients = useMemo(() => {
     const q = clientSearch.trim().toLowerCase();

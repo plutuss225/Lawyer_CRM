@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   UserPlus,
   Search,
@@ -12,14 +13,13 @@ import {
   Clock,
   CheckCircle2,
   FileText,
-  Folder,
   Eye,
   Pencil,
-  MoreHorizontal,
   Calendar,
+  Trash2,
 } from "lucide-react";
 import { useCRM } from "../context/CRMContext";
-import { useMember } from "../context/MemberContext";
+import { getClients, deleteClient } from "../lib/api";
 import type { CaseRecord } from "../types/crm";
 
 type KpiFilter =
@@ -79,27 +79,22 @@ function formatINR(amount: number) {
 }
 
 export default function ClientsPage() {
-  const {
-    cases: allCases,
-    searchQuery,
-    setIsAddModalOpen,
-    setSelectedCase,
-  } = useCRM();
-  const { currentEmployee, documents: memberDocuments } = useMember();
+  const { cases: allCases, searchQuery, setIsAddModalOpen, setSelectedCase } =
+    useCRM();
+  const queryClient = useQueryClient();
 
-  const cases = useMemo(() => {
-    if (currentEmployee.isAdmin) return allCases;
-    const assignedClientNames = new Set(
-      memberDocuments
-        .filter((d) => d.assignedToId === currentEmployee.id)
-        .map((d) => d.clientName.trim().toLowerCase())
-    );
-    return allCases.filter(
-      (c) =>
-        c.assignedCourtMemberId === currentEmployee.id ||
-        assignedClientNames.has(c.clientName.trim().toLowerCase())
-    );
-  }, [allCases, currentEmployee, memberDocuments]);
+  const { data: apiClientsData } = useQuery({
+    queryKey: ["clients"],
+    queryFn: getClients,
+    retry: false,
+  });
+
+  const deleteClientMutation = useMutation({
+    mutationFn: (id: string) => deleteClient(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
 
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
   const [dateRange, setDateRange] = useState<DateRangeFilter>("all");
@@ -118,157 +113,50 @@ export default function ClientsPage() {
   const [docStatusOverrides, setDocStatusOverrides] = useState<
     Record<string, string>
   >({});
+  const [clientToDelete, setClientToDelete] =
+    useState<ClientProfile | null>(null);
 
   const clientProfiles: ClientProfile[] = useMemo(() => {
-    const map = new Map<string, ClientProfile>();
+    const rawList = Array.isArray(apiClientsData)
+      ? apiClientsData
+      : (apiClientsData as any)?.data ??
+        (apiClientsData as any)?.clients ??
+        (apiClientsData as any)?.rows ??
+        (apiClientsData as any)?.items ??
+        [];
 
-    cases.forEach((c, idx) => {
-      const key = c.clientName.trim().toLowerCase();
-      const isClosed =
-        c.currentStatus.toLowerCase().includes("closed") ||
-        c.currentStatus.toLowerCase().includes("disposed");
-
-      const existing = map.get(key);
-      if (existing) {
-        existing.activeCount += isClosed ? 0 : 1;
-        existing.closedCount += isClosed ? 1 : 0;
-      } else {
-        const accountTypes: Array<"VIP Retainer" | "Corporate" | "Individual"> = [
-          "VIP Retainer",
-          "Corporate",
-          "Individual",
-        ];
-        const companies = [
-          "Verma Infratech",
-          "ABC Corp India",
-          "Kulkarni Logistics",
-          "Individual Client",
-        ];
-        const dues = [0, 120000, 45000, 35000];
-        const defaultVip = idx < 3;
-        const isVip =
-          vipOverrides[key] !== undefined ? vipOverrides[key] : defaultVip;
-
-        map.set(key, {
-          id: c.id,
-          name: c.clientName,
-          company: companies[idx % companies.length],
-          email: c.clientEmail,
-          phone: c.clientPhone,
-          accountType: accountTypes[idx % accountTypes.length],
-          kycStatus: idx === 3 ? "Pending KYC" : "Verified",
-          isVip,
-          activeCount: isClosed ? 0 : 1,
-          closedCount: isClosed ? 1 : idx % 4,
-          dueAmount: dues[idx % dues.length],
-          primaryCase: c,
-        });
-      }
+    return rawList.map((c: any) => {
+      const displayName = c.client_name ?? c.name ?? "Unnamed Client";
+      const key = String(displayName).trim().toLowerCase();
+      const isVip =
+        vipOverrides[key] !== undefined ? vipOverrides[key] : Boolean(c.isVip);
+      return {
+        id: String(c.id),
+        name: displayName,
+        company: c.document_type
+          ? `Needs: ${c.document_type}`
+          : c.company ?? "Individual Client",
+        email: c.email ?? "",
+        phone: c.mobile_number ?? c.phone ?? "",
+        accountType:
+          c.client_type === "corporate"
+            ? "Corporate"
+            : c.accountType ?? "Individual",
+        kycStatus: c.kycStatus ?? "Verified",
+        isVip,
+        activeCount: Number(c.activeCount ?? 0),
+        closedCount: Number(c.closedCount ?? 0),
+        dueAmount: Number(c.dueAmount ?? 0),
+        docToBuild: c.document_type ?? c.docToBuild,
+        holdStatus: c.holdStatus,
+        buildStatus: c.buildStatus,
+        estimatedDuration: c.estimatedDuration,
+        buildTimeline: c.buildTimeline,
+        uploadedDocs: c.uploadedDocs,
+        primaryCase: allCases[0],
+      } as ClientProfile;
     });
-
-    const docBuildClients: ClientProfile[] = [
-      {
-        id: "doc-build-1",
-        name: "Pratik Shinde",
-        company: "Needs: Agreement to Sale",
-        email: "pratik.shinde@gmail.com",
-        phone: "+91 98765 43210",
-        accountType: "Individual",
-        kycStatus: "Verified",
-        isVip: false,
-        activeCount: 1,
-        closedCount: 0,
-        dueAmount: 15000,
-        docToBuild: "Agreement to Sale",
-        buildStatus: "Draft Preparation",
-        estimatedDuration: "5 Days",
-        buildTimeline: [
-          { stage: "Billing & Token", date: "15 Dec 2026", done: true, updatedBy: "Shilpa Khedkar" },
-          { stage: "Quotation Approved", date: "16 Dec 2026", done: true, updatedBy: "Tamanna Rohra" },
-          { stage: "Draft Preparation", date: "18 Dec 2026", done: false, current: true, updatedBy: "Manju Shamdasani" },
-          { stage: "Client Approval", date: "Est. 21 Dec 2026", done: false },
-          { stage: "Completed", date: "Est. 23 Dec 2026", done: false },
-        ],
-        uploadedDocs: [
-          { name: "Aadhaar_Pratik.pdf", size: "1.1 MB", uploadedAt: "15 Dec 2026" },
-          { name: "Token_Receipt.pdf", size: "420 KB", uploadedAt: "15 Dec 2026" },
-          { name: "Draft_Agreement_v1.docx", size: "890 KB", uploadedAt: "18 Dec 2026" },
-        ],
-        primaryCase: cases[0],
-      },
-      {
-        id: "doc-build-2",
-        name: "Amruta Sawant",
-        company: "Needs: Deed of Conveyance",
-        email: "amruta.sawant@gmail.com",
-        phone: "+91 87654 32109",
-        accountType: "Corporate",
-        kycStatus: "Verified",
-        isVip: true,
-        activeCount: 2,
-        closedCount: 1,
-        dueAmount: 25000,
-        docToBuild: "Deed of Conveyance",
-        buildStatus: "In Review",
-        estimatedDuration: "2 Weeks",
-        buildTimeline: [
-          { stage: "Billing & Token", date: "08 Dec 2026", done: true, updatedBy: "Shilpa Khedkar" },
-          { stage: "Quotation Approved", date: "10 Dec 2026", done: true, updatedBy: "Prashant Gosavi" },
-          { stage: "Draft Preparation", date: "14 Dec 2026", done: true, updatedBy: "Payal Nagrani" },
-          { stage: "In Review", date: "18 Dec 2026", done: false, current: true, updatedBy: "Vaibhav Wable" },
-          { stage: "Completed", date: "Est. 22 Dec 2026", done: false },
-        ],
-        uploadedDocs: [
-          { name: "Original_Sale_Deed.pdf", size: "3.2 MB", uploadedAt: "08 Dec 2026" },
-          { name: "Index_II_Copy.pdf", size: "1.4 MB", uploadedAt: "10 Dec 2026" },
-          { name: "Conveyance_Draft_v2.pdf", size: "2.1 MB", uploadedAt: "18 Dec 2026" },
-        ],
-        primaryCase: cases[0],
-      },
-      {
-        id: "doc-build-3",
-        name: "Deepak Patil",
-        company: "Needs: Development Agreement",
-        email: "deepak.patil@gmail.com",
-        phone: "+91 97654 32100",
-        accountType: "VIP Retainer",
-        kycStatus: "Pending KYC",
-        isVip: true,
-        activeCount: 3,
-        closedCount: 0,
-        dueAmount: 40000,
-        docToBuild: "Development Agreement",
-        holdStatus: "Hold by Client",
-        buildStatus: "Hold by Client",
-        estimatedDuration: "1 Month",
-        buildTimeline: [
-          { stage: "Billing & Token", date: "12 Dec 2026", done: true, updatedBy: "Shilpa Khedkar" },
-          { stage: "Quotation", date: "17 Dec 2026", done: false, current: true, updatedBy: "Pawan Deshmukh" },
-          { stage: "Draft Preparation", date: "Est. 26 Dec 2026", done: false },
-          { stage: "Client Approval", date: "Est. 05 Jan 2027", done: false },
-          { stage: "Completed", date: "Est. 12 Jan 2027", done: false },
-        ],
-        uploadedDocs: [
-          { name: "7_12_Extract.pdf", size: "1.8 MB", uploadedAt: "12 Dec 2026" },
-          { name: "Quotation_Sheet.pdf", size: "540 KB", uploadedAt: "17 Dec 2026" },
-        ],
-        primaryCase: cases[0],
-      },
-    ];
-
-    docBuildClients.forEach((dc) => {
-      const key = dc.name.trim().toLowerCase();
-      if (!map.has(key)) {
-        map.set(key, {
-          ...dc,
-          isVip:
-            vipOverrides[key] !== undefined ? vipOverrides[key] : dc.isVip,
-        });
-      }
-    });
-
-    return Array.from(map.values());
-  }, [cases, vipOverrides]);
+  }, [apiClientsData, vipOverrides, allCases]);
 
   const totalDues = useMemo(
     () => clientProfiles.reduce((sum, c) => sum + c.dueAmount, 0),
@@ -284,7 +172,13 @@ export default function ClientsPage() {
   );
 
   const rangeMultiplier =
-    dateRange === "7d" ? 0.4 : dateRange === "30d" ? 0.7 : dateRange === "6m" ? 0.9 : 1;
+    dateRange === "7d"
+      ? 0.4
+      : dateRange === "30d"
+      ? 0.7
+      : dateRange === "6m"
+      ? 0.9
+      : 1;
 
   const statusStats = useMemo(() => {
     const baseHoldByClient = clientProfiles.filter(
@@ -293,21 +187,17 @@ export default function ClientsPage() {
     const baseInProgress = clientProfiles.filter(
       (c) => !c.holdStatus && c.activeCount > 0
     ).length;
-    const baseCanceled = 1;
     const baseCompleted = clientProfiles.filter(
       (c) => c.closedCount > 0
     ).length;
 
     return {
-      holdByClient: Math.max(
-        baseHoldByClient > 0 ? 1 : 0,
-        Math.round(baseHoldByClient * rangeMultiplier)
-      ),
-      inProgress: Math.max(1, Math.round(baseInProgress * rangeMultiplier)),
-      canceled: dateRange === "7d" ? 0 : baseCanceled,
-      completed: Math.max(1, Math.round(baseCompleted * rangeMultiplier)),
+      holdByClient: Math.round(baseHoldByClient * rangeMultiplier),
+      inProgress: Math.round(baseInProgress * rangeMultiplier),
+      canceled: 0,
+      completed: Math.round(baseCompleted * rangeMultiplier),
     };
-  }, [clientProfiles, dateRange, rangeMultiplier]);
+  }, [clientProfiles, rangeMultiplier]);
 
   const filteredClients = useMemo(() => {
     const q = (localSearch || searchQuery).trim().toLowerCase();
@@ -368,7 +258,7 @@ export default function ClientsPage() {
           onClick={() => setIsAddModalOpen(true)}
           className="inline-flex items-center gap-2 rounded-xl bg-[#CB8F1F] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#B47B14]"
         >
-          <UserPlus className="h-4 w-4 text-amber-300" />
+          <UserPlus className="h-4 w-4 text-amber-100" />
           Add New Client
         </button>
       </div>
@@ -453,7 +343,7 @@ export default function ClientsPage() {
         </button>
       </div>
 
-      {/* Second Row of Stats: Hold by Clients, In Progress, Canceled, Completed */}
+      {/* Second Row of Stats */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <button
           type="button"
@@ -542,7 +432,7 @@ export default function ClientsPage() {
         </button>
       </div>
 
-      {/* Search, Sort & View Toggle Bar */}
+      {/* Tabs, Search, Date Range, Sort & View Toggle Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/65 backdrop-blur-2xl p-3 shadow-xs">
         <div className="inline-flex rounded-xl border border-slate-200 bg-white/80 p-1">
           <button
@@ -569,7 +459,7 @@ export default function ClientsPage() {
           </button>
         </div>
 
-        <div className="relative flex-1 min-w-[220px] max-w-md">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -618,7 +508,7 @@ export default function ClientsPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="appearance-none rounded-xl border border-slate-200 bg-white/65 backdrop-blur-2xl py-2 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none hover:bg-slate-50"
+              className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none hover:bg-slate-50"
             >
               <option value="name_asc">Sort: Name (A-Z)</option>
               <option value="name_desc">Sort: Name (Z-A)</option>
@@ -674,13 +564,12 @@ export default function ClientsPage() {
                 onClick={() => {
                   if (client.docToBuild) {
                     setSelectedDocClient(client);
-                  } else {
+                  } else if (client.primaryCase) {
                     setSelectedCase(client.primaryCase);
                   }
                 }}
                 className="cursor-pointer rounded-2xl border border-[#E8DFCE] bg-[#FAF7F0]/80 backdrop-blur-2xl p-5 shadow-xs transition hover:border-[#CA8E1F] hover:shadow-md"
               >
-                {/* Top Row: Status Pill + Action Icons */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
@@ -733,7 +622,7 @@ export default function ClientsPage() {
                       onClick={() => {
                         if (client.docToBuild) {
                           setSelectedDocClient(client);
-                        } else {
+                        } else if (client.primaryCase) {
                           setSelectedCase(client.primaryCase);
                         }
                       }}
@@ -751,17 +640,16 @@ export default function ClientsPage() {
                     </button>
                     <button
                       type="button"
-                      className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 hover:border-[#CA8E1F] hover:text-[#14243B]"
-                      title="More"
+                      onClick={() => setClientToDelete(client)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-white/90 text-rose-600 hover:bg-rose-50"
+                      title="Delete Client"
                     >
-                      <MoreHorizontal className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Main Content Row */}
                 <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
-                  {/* Avatar + Client Info */}
                   <div className="flex flex-1 items-center gap-4 min-w-0">
                     <img
                       src={`https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -783,13 +671,14 @@ export default function ClientsPage() {
                     </div>
                   </div>
 
-                  {/* Right: Next Hearing / Est. + Progress Bar */}
                   <div className="sm:w-56 sm:border-l sm:border-[#E8DFCE] sm:pl-4 space-y-2.5">
                     <div>
                       <div className="flex items-center gap-1 text-[11px] text-slate-500">
                         <Calendar className="h-3 w-3 text-[#B47B14]" />
                         <span>
-                          {client.docToBuild ? "Est. Completion" : "Next Hearing"}
+                          {client.docToBuild
+                            ? "Est. Completion"
+                            : "Next Hearing"}
                         </span>
                       </div>
                       <div className="mt-0.5 text-xs font-bold text-blue-700">
@@ -836,7 +725,13 @@ export default function ClientsPage() {
               {filteredClients.map((client) => (
                 <tr
                   key={client.id}
-                  onClick={() => setSelectedCase(client.primaryCase)}
+                  onClick={() => {
+                    if (client.docToBuild) {
+                      setSelectedDocClient(client);
+                    } else if (client.primaryCase) {
+                      setSelectedCase(client.primaryCase);
+                    }
+                  }}
                   className="cursor-pointer hover:bg-slate-50"
                 >
                   <td className="px-5 py-3.5">
@@ -927,7 +822,6 @@ export default function ClientsPage() {
               </button>
             </div>
 
-            {/* Tabs: Info | Uploaded Documents | Timeline */}
             <div className="flex border-b border-slate-200 bg-slate-50/70 px-6 text-xs font-semibold">
               {(["Info", "Uploaded Documents", "Timeline"] as const).map(
                 (tab) => (
@@ -951,7 +845,9 @@ export default function ClientsPage() {
               {docDialogTab === "Info" && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <span className="text-slate-400 block">Document to Build</span>
+                    <span className="text-slate-400 block">
+                      Document to Build
+                    </span>
                     <span className="mt-0.5 inline-flex items-center gap-1 font-bold text-[#14243B]">
                       <FileText className="h-3.5 w-3.5 text-[#B47B14]" />
                       {selectedDocClient.docToBuild}
@@ -975,7 +871,9 @@ export default function ClientsPage() {
                     >
                       <option value="Billing">Billing</option>
                       <option value="Quotation">Quotation</option>
-                      <option value="Draft Preparation">Draft Preparation</option>
+                      <option value="Draft Preparation">
+                        Draft Preparation
+                      </option>
                       <option value="Approval">Approval</option>
                       <option value="In Review">In Review</option>
                       <option value="Completed">Completed</option>
@@ -984,14 +882,18 @@ export default function ClientsPage() {
                     </select>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <span className="text-slate-400 block">Est. Completion</span>
+                    <span className="text-slate-400 block">
+                      Est. Completion
+                    </span>
                     <span className="mt-0.5 inline-flex items-center gap-1 font-bold text-[#14243B]">
                       <Clock className="h-3.5 w-3.5 text-[#B47B14]" />
-                      {selectedDocClient.estimatedDuration}
+                      {selectedDocClient.estimatedDuration ?? "7 Days"}
                     </span>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <span className="text-slate-400 block">Account &amp; KYC</span>
+                    <span className="text-slate-400 block">
+                      Account &amp; KYC
+                    </span>
                     <span className="mt-0.5 font-bold text-[#14243B]">
                       {selectedDocClient.accountType} •{" "}
                       {selectedDocClient.kycStatus}
@@ -1002,7 +904,7 @@ export default function ClientsPage() {
 
               {docDialogTab === "Uploaded Documents" && (
                 <div className="space-y-2.5">
-                  {selectedDocClient.uploadedDocs?.map((doc) => (
+                  {(selectedDocClient.uploadedDocs ?? []).map((doc) => (
                     <div
                       key={doc.name}
                       className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
@@ -1032,7 +934,7 @@ export default function ClientsPage() {
                     Document Build Timeline
                   </h4>
                   <div className="space-y-3">
-                    {selectedDocClient.buildTimeline?.map((step, idx) => (
+                    {(selectedDocClient.buildTimeline ?? []).map((step, idx) => (
                       <div key={step.stage} className="flex items-start gap-3">
                         <div className="flex flex-col items-center">
                           <div
@@ -1085,6 +987,59 @@ export default function ClientsPage() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Client Confirmation Dialog */}
+      {clientToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setClientToDelete(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#14243B]">
+                  Delete Client
+                </h3>
+                <p className="text-xs text-slate-500">
+                  This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <p className="mt-4 text-xs text-slate-600">
+              Are you sure you want to delete{" "}
+              <span className="font-bold text-[#14243B]">
+                {clientToDelete.name}
+              </span>
+              ?
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setClientToDelete(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteClientMutation.mutate(clientToDelete.id);
+                  setClientToDelete(null);
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Delete Client
+              </button>
             </div>
           </div>
         </div>
