@@ -21,8 +21,11 @@ import { useAuthMe } from "../hooks/useAuthMe";
 import {
   ApiExpense,
   createExpense,
+  fetchAdminExpenses,
   fetchMyExpenses,
-  getStoredAuth,
+  fetchUsers,
+  payAdminExpense,
+  verifyAdminExpense,
 } from "../lib/api";
 import {
   EmployeeExpenseCategory,
@@ -36,6 +39,36 @@ function formatINR(amount: number) {
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+function safeText(val: unknown): string | undefined {
+  if (typeof val === "string") {
+    return val.trim() || undefined;
+  }
+  if (typeof val === "number") {
+    return String(val);
+  }
+  if (
+    val &&
+    typeof val === "object" &&
+    "type" in val &&
+    "data" in val &&
+    val.type === "Buffer" &&
+    Array.isArray(val.data)
+  ) {
+    const bytes = val.data as number[];
+    if (bytes.length === 0) return undefined;
+    try {
+      const decoded = new TextDecoder().decode(new Uint8Array(bytes)).trim();
+      if (decoded && /^[\x20-\x7E]+$/.test(decoded)) {
+        return decoded;
+      }
+    } catch {
+      // ignore decode error
+    }
+    return "Attached Bill";
+  }
+  return undefined;
 }
 
 function getStatusBadge(status: EmployeeExpenseStatus) {
@@ -56,18 +89,12 @@ export default function ExpensesPage() {
     reviewEmployeeExpense,
   } = useMember();
   const { adminUser } = useAuthMe();
-  const storedAuth = getStoredAuth();
 
-  const activeUserName =
-    adminUser?.name || storedAuth.user?.name || currentEmployee.name;
+  const activeUserName = adminUser?.name || currentEmployee.name;
   const activeUserId = adminUser?.id
     ? String(adminUser.id)
-    : storedAuth.user?.id
-      ? String(storedAuth.user.id)
-      : currentEmployee.id;
-  const isApiEmployee =
-    storedAuth.user_type === "employee" ||
-    adminUser?.role?.toLowerCase() === "employee";
+    : currentEmployee.id;
+  const isApiEmployee = adminUser?.role?.toLowerCase() === "employee";
 
   const canReviewExpenses = isApiEmployee
     ? false
@@ -77,12 +104,20 @@ export default function ExpensesPage() {
   const [statusFilter, setStatusFilter] = useState<
     "All" | EmployeeExpenseStatus
   >("All");
+  const [adminStatusFilter, setAdminStatusFilter] = useState<
+    "" | "pending" | "verified" | "rejected" | "paid"
+  >("");
+  const [adminUserIdFilter, setAdminUserIdFilter] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [viewingExpense, setViewingExpense] =
     useState<EmployeeExpenseItem | null>(null);
   const [reviewRemarks, setReviewRemarks] = useState<Record<string, string>>(
     {}
   );
+  const [payingExpense, setPayingExpense] =
+    useState<EmployeeExpenseItem | null>(null);
+  const [payMethod, setPayMethod] = useState("upi");
+  const [payTxRef, setPayTxRef] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
   // Add Expense Form State
@@ -108,32 +143,58 @@ export default function ExpensesPage() {
   const myExpensesQuery = useQuery({
     queryKey: ["my-expenses", activeUserId],
     queryFn: fetchMyExpenses,
+    enabled: !canReviewExpenses,
   });
 
-  const apiMyExpenses: EmployeeExpenseItem[] = useMemo(() => {
-    const rawList: ApiExpense[] = myExpensesQuery.data?.expenses ?? [];
+  const adminExpensesQuery = useQuery({
+    queryKey: ["admin-expenses", adminStatusFilter, adminUserIdFilter],
+    queryFn: () =>
+      fetchAdminExpenses({
+        status: adminStatusFilter || undefined,
+        user_id: adminUserIdFilter || undefined,
+      }),
+    enabled: canReviewExpenses,
+  });
+
+  const adminOrgUsersQuery = useQuery({
+    queryKey: ["expense-filter-users"],
+    queryFn: () => fetchUsers({ limit: 50 }),
+    enabled: canReviewExpenses,
+  });
+
+  const apiExpenses: EmployeeExpenseItem[] = useMemo(() => {
+    const rawList: ApiExpense[] = canReviewExpenses
+      ? adminExpensesQuery.data?.expenses ?? adminExpensesQuery.data?.data ?? []
+      : myExpensesQuery.data?.expenses ?? [];
     return rawList.map((e) => {
+      const lower = (e.status || "").toLowerCase();
       const normalizedStatus: EmployeeExpenseStatus =
-        e.status?.toLowerCase() === "approved"
+        lower === "approved" || lower === "verified" || lower === "paid"
           ? "Approved"
-          : e.status?.toLowerCase() === "rejected"
+          : lower === "rejected"
             ? "Rejected"
             : "Pending";
+      const billFileText = safeText(e.bill_file);
+      const billUrlText =
+        typeof e.bill_url === "string" ? e.bill_url : undefined;
+      const titleText = safeText(e.title) || "Company Expense";
+      const descText = safeText(e.description);
       return {
         id: String(e.id),
-        employeeId: e.user_id || activeUserId,
-        employeeName: e.employee_name || activeUserName,
+        employeeId: safeText(e.user_id) || activeUserId,
+        employeeName: safeText(e.employee_name) || activeUserName,
         team: currentEmployee.teams[0] || "conveyancing",
-        clientName: e.title || "Company Expense",
-        documentOrCaseRef: e.description || "Expense Claim",
+        clientName: titleText,
+        documentOrCaseRef: descText || "Expense Claim",
         category: "Other",
         amount: Number(e.amount) || 0,
         paymentDate: e.expense_date ? String(e.expense_date).slice(0, 10) : "—",
-        paymentMethod: "Online / Bill",
-        receiptRef: e.bill_file || String(e.id),
-        receiptFileName: e.bill_file || undefined,
-        receiptPreviewUrl: e.bill_url || undefined,
-        notes: e.description || undefined,
+        paymentMethod: safeText(e.payment_method) || "Online / Bill",
+        receiptRef:
+          safeText(e.transaction_ref) || billFileText || String(e.id),
+        receiptFileName: billFileText,
+        receiptPreviewUrl: billUrlText,
+        notes: descText,
         status: normalizedStatus,
         submittedAt: e.created_at
           ? new Date(e.created_at).toLocaleDateString("en-IN", {
@@ -142,14 +203,21 @@ export default function ExpensesPage() {
               year: "numeric",
             })
           : "Just now",
-        reviewRemarks: e.remarks || undefined,
+        reviewRemarks: safeText(e.verification_note) || safeText(e.remarks),
       };
     });
-  }, [myExpensesQuery.data, activeUserId, activeUserName, currentEmployee.teams]);
+  }, [
+    canReviewExpenses,
+    adminExpensesQuery.data,
+    myExpensesQuery.data,
+    activeUserId,
+    activeUserName,
+    currentEmployee.teams,
+  ]);
 
   const scopedExpenses = useMemo(() => {
-    return apiMyExpenses;
-  }, [apiMyExpenses]);
+    return apiExpenses;
+  }, [apiExpenses]);
 
   const filteredExpenses = useMemo(() => {
     if (statusFilter === "All") return scopedExpenses;
@@ -188,6 +256,7 @@ export default function ExpensesPage() {
         notes: variables.description,
       });
       queryClient.invalidateQueries({ queryKey: ["my-expenses", activeUserId] });
+      queryClient.invalidateQueries({ queryKey: ["admin-expenses"] });
 
       setTitle("");
       setClientName("");
@@ -202,6 +271,38 @@ export default function ExpensesPage() {
       showToast("Expense submitted to Accountant & Admin for approval.");
     },
   });
+
+  const payExpenseMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: {
+        payment_method: string;
+        transaction_ref: string;
+      };
+    }) => payAdminExpense(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["my-expenses"] });
+      setPayingExpense(null);
+      setPayTxRef("");
+      showToast("Expense marked as paid successfully.");
+    },
+  });
+
+  const handleMarkPaidSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingExpense || !payTxRef.trim()) return;
+    payExpenseMutation.mutate({
+      id: payingExpense.id,
+      payload: {
+        payment_method: payMethod,
+        transaction_ref: payTxRef.trim(),
+      },
+    });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,6 +328,43 @@ export default function ExpensesPage() {
       bill_url: billUrl.trim() || receiptPreviewUrl || undefined,
     });
   };
+
+  const verifyExpenseMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: {
+        status: "verified" | "rejected";
+        verification_note: string;
+      };
+    }) => verifyAdminExpense(id, payload),
+    onSuccess: (_res, variables) => {
+      reviewEmployeeExpense(
+        variables.id,
+        variables.payload.status === "verified" ? "Approved" : "Rejected",
+        variables.payload.verification_note
+      );
+      setReviewRemarks((prev) => {
+        const next = { ...prev };
+        delete next[variables.id];
+        return next;
+      });
+      queryClient.invalidateQueries({ queryKey: ["admin-expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["my-expenses"] });
+      showToast(
+        variables.payload.status === "verified"
+          ? "Expense verified successfully."
+          : "Expense rejected."
+      );
+    },
+    onError: (err) => {
+      showToast(
+        err instanceof Error ? err.message : "Failed to update verification."
+      );
+    },
+  });
 
   return (
     <div className="space-y-6">
@@ -371,6 +509,51 @@ export default function ExpensesPage() {
         </button>
       </div>
 
+      {/* Admin Filters Bar (GET /api/expenses/admin) */}
+      {canReviewExpenses && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/75 p-3 shadow-xs backdrop-blur-2xl">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { value: "", label: "All Statuses" },
+                { value: "pending", label: "Pending" },
+                { value: "verified", label: "Verified" },
+                { value: "rejected", label: "Rejected" },
+                { value: "paid", label: "Paid" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value || "all"}
+                type="button"
+                onClick={() => setAdminStatusFilter(opt.value)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  adminStatusFilter === opt.value
+                    ? "bg-[#CA8E1F] text-white"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={adminUserIdFilter}
+              onChange={(e) => setAdminUserIdFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#CA8E1F]"
+            >
+              <option value="">All Employees</option>
+              {(adminOrgUsersQuery.data?.employees ?? []).map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.full_name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
       {/* Expenses List */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {filteredExpenses.map((exp) => (
@@ -477,34 +660,97 @@ export default function ExpensesPage() {
                   />
                   <button
                     type="button"
-                    onClick={() => {
-                      reviewEmployeeExpense(
-                        exp.id,
-                        "Approved",
-                        reviewRemarks[exp.id]
-                      );
-                      showToast(`Approved ${exp.employeeName}'s expense.`);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                    disabled={
+                      verifyExpenseMutation.isPending &&
+                      verifyExpenseMutation.variables?.id === exp.id
+                    }
+                    onClick={() =>
+                      verifyExpenseMutation.mutate({
+                        id: exp.id,
+                        payload: {
+                          status: "verified",
+                          verification_note:
+                            reviewRemarks[exp.id]?.trim() ||
+                            "Verified by Admin",
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
                     <Check className="h-3 w-3" />
-                    Approve
+                    {verifyExpenseMutation.isPending &&
+                    verifyExpenseMutation.variables?.id === exp.id &&
+                    verifyExpenseMutation.variables?.payload.status ===
+                      "verified"
+                      ? "Verifying..."
+                      : "Approve"}
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      reviewEmployeeExpense(
-                        exp.id,
-                        "Rejected",
-                        reviewRemarks[exp.id] || "Receipt verification required."
-                      );
-                      showToast(`Rejected ${exp.employeeName}'s expense.`);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                    disabled={
+                      verifyExpenseMutation.isPending &&
+                      verifyExpenseMutation.variables?.id === exp.id
+                    }
+                    onClick={() =>
+                      verifyExpenseMutation.mutate({
+                        id: exp.id,
+                        payload: {
+                          status: "rejected",
+                          verification_note:
+                            reviewRemarks[exp.id]?.trim() ||
+                            "Receipt verification required.",
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                   >
                     <X className="h-3 w-3" />
-                    Reject
+                    {verifyExpenseMutation.isPending &&
+                    verifyExpenseMutation.variables?.id === exp.id &&
+                    verifyExpenseMutation.variables?.payload.status ===
+                      "rejected"
+                      ? "Rejecting..."
+                      : "Reject"}
                   </button>
+                </div>
+              )}
+
+              {canReviewExpenses && exp.status === "Approved" && (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  {(() => {
+                    const rawList =
+                      adminExpensesQuery.data?.expenses ??
+                      adminExpensesQuery.data?.data ??
+                      [];
+                    const rawMatch = rawList.find(
+                      (r) => String(r.id) === exp.id
+                    );
+                    const isPaid =
+                      (rawMatch?.status || "").toLowerCase() === "paid";
+                    if (isPaid) {
+                      return (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Paid
+                        </span>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          payExpenseMutation.reset();
+                          setPayMethod("upi");
+                          setPayTxRef("");
+                          setPayingExpense(exp);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#14243B] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#1e3557]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#C5A065]" />
+                        Mark as Paid
+                      </button>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -899,6 +1145,96 @@ export default function ExpensesPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+      {/* Mark Expense as Paid Modal (PATCH /api/expenses/admin/{id}/pay) */}
+      {payingExpense && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+          onClick={() => setPayingExpense(null)}
+        >
+          <form
+            onSubmit={handleMarkPaidSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-[#14243B]">
+                  Mark Expense as Paid
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {payingExpense.clientName} •{" "}
+                  {formatINR(payingExpense.amount)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayingExpense(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Payment Method
+                </label>
+                <select
+                  value={payMethod}
+                  onChange={(e) => setPayMethod(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                >
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank Transfer (NEFT/RTGS)</option>
+                  <option value="cash">Cash</option>
+                  <option value="cheque">Cheque</option>
+                  <option value="card">Corporate Card</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Transaction Reference
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={payTxRef}
+                  onChange={(e) => setPayTxRef(e.target.value)}
+                  placeholder="e.g., UPI-987654321"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                />
+              </div>
+
+              {payExpenseMutation.isError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {payExpenseMutation.error instanceof Error
+                    ? payExpenseMutation.error.message
+                    : "Failed to mark expense as paid."}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPayingExpense(null)}
+                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={payExpenseMutation.isPending}
+                className="rounded-full bg-[#CA8E1F] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B47B14] disabled:opacity-60"
+              >
+                {payExpenseMutation.isPending ? "Saving..." : "Confirm Payment"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

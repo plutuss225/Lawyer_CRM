@@ -1232,6 +1232,9 @@ export interface ApiExpense {
   bill_url?: string | null;
   status?: string;
   remarks?: string | null;
+  verification_note?: string | null;
+  payment_method?: string | null;
+  transaction_ref?: string | null;
   created_at?: string;
 }
 
@@ -1244,6 +1247,86 @@ export async function fetchMyExpenses(): Promise<FetchMyExpensesResponse> {
   return apiFetch<FetchMyExpensesResponse>("/api/expenses/my", {
     method: "GET",
   });
+}
+
+export interface FetchAdminExpensesParams {
+  status?: "pending" | "verified" | "rejected" | "paid" | "";
+  user_id?: string;
+}
+
+export interface FetchAdminExpensesResponse {
+  status?: string;
+  expenses?: ApiExpense[];
+  data?: ApiExpense[];
+}
+
+export async function fetchAdminExpenses(
+  params: FetchAdminExpensesParams = {}
+): Promise<FetchAdminExpensesResponse> {
+  const query = new URLSearchParams();
+  if (params.status) {
+    query.set("status", params.status);
+  }
+  if (params.user_id) {
+    query.set("user_id", params.user_id);
+  }
+  const qs = query.toString();
+  return apiFetch<FetchAdminExpensesResponse>(
+    `/api/expenses/admin${qs ? `?${qs}` : ""}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export interface VerifyAdminExpensePayload {
+  status: "verified" | "rejected";
+  verification_note: string;
+}
+
+export interface VerifyAdminExpenseResponse {
+  status?: string;
+  message?: string;
+  expense?: ApiExpense;
+  data?: ApiExpense;
+}
+
+export async function verifyAdminExpense(
+  id: string,
+  payload: VerifyAdminExpensePayload
+): Promise<VerifyAdminExpenseResponse> {
+  return apiFetch<VerifyAdminExpenseResponse>(
+    `/api/expenses/admin/${encodeURIComponent(id)}/verify`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export interface PayAdminExpensePayload {
+  payment_method: string;
+  transaction_ref: string;
+}
+
+export interface PayAdminExpenseResponse {
+  status?: string;
+  message?: string;
+  expense?: ApiExpense;
+  data?: ApiExpense;
+}
+
+export async function payAdminExpense(
+  id: string,
+  payload: PayAdminExpensePayload
+): Promise<PayAdminExpenseResponse> {
+  return apiFetch<PayAdminExpenseResponse>(
+    `/api/expenses/admin/${encodeURIComponent(id)}/pay`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
 }
 export interface ApplyLeavePayload {
   user_id: string | number;
