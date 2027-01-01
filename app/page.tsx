@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/chart";
 import { CASE_OVERVIEW_MONTHS } from "./data/seedData";
 import { useCRM } from "./context/CRMContext";
+import { useAuthMe } from "./hooks/useAuthMe";
 import {
   CasesIcon,
   ClientsIcon,
@@ -69,8 +70,14 @@ const REVENUE_DATA = [
 
 export default function DashboardPage() {
   const { cases, setSelectedCase, setIsAddModalOpen, getAdvocateName } = useCRM();
+  const { adminUser } = useAuthMe();
   const [selectedAlertClient, setSelectedAlertClient] =
     useState<DocClientItem | null>(null);
+
+  const rawUserName = adminUser?.full_name || adminUser?.name || "Rajesh Kumar";
+  const welcomeName = rawUserName.startsWith("Adv.")
+    ? rawUserName
+    : `Adv. ${rawUserName}`;
 
   const stats = useMemo(() => {
     const activeCount = cases.filter((c) => c.currentStatus !== "Closed").length;
@@ -103,7 +110,7 @@ export default function DashboardPage() {
             ★ LegalDesk Practice Suite
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#14243B]">
-            Welcome back, Adv. Rajesh Kumar
+            Welcome back, {welcomeName}
           </h2>
           <p className="hidden sm:block text-sm text-slate-600 max-w-xl">
             You have{" "}

@@ -59,7 +59,7 @@ const NAV_ITEMS = [
   { href: "/hearings", label: "Hearings & Calendar", icon: CalendarIcon },
   { href: "/roles-permissions", label: "Roles & Permissions", icon: ShieldCheck },
   { href: "/workflow", label: "Workflow Engine", icon: GitBranch },
-  { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
+  { href: "/advocates", label: "Teams & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
   { href: "/field-locations", label: "Field Locations", icon: MapPin },
   { href: "/regularization", label: "Regularization", icon: ClipboardCheck },
@@ -155,8 +155,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     : NAV_ITEMS.filter(
       (item) =>
         item.href !== "/member-dashboard" &&
-        item.href !== "/my-tasks" &&
-        item.href !== "/expenses"
+        item.href !== "/my-tasks"
     );
 
   const {
@@ -368,20 +367,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              href="/login"
-              title={
-                adminUser
-                  ? `${adminUser.name} (${adminUser.role}) — Switch Account`
-                  : "Switch Employee / Sign In"
-              }
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#D99B26]/50 bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-semibold text-[#14243B] transition hover:border-[#CA8E1F] hover:bg-white"
-            >
-              <span>{displayUserName}</span>
-              <span className="text-[#B47B14]">
-                {adminUser?.role || "Switch"}
-              </span>
-            </Link>
             <button
               type="button"
               className="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"

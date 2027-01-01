@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   CheckCircle2,
@@ -16,6 +17,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { useMember } from "../context/MemberContext";
+import { useAuthMe } from "../hooks/useAuthMe";
+import {
+  ApiExpense,
+  createExpense,
+  fetchMyExpenses,
+  getStoredAuth,
+} from "../lib/api";
 import {
   EmployeeExpenseCategory,
   EmployeeExpenseItem,
@@ -41,16 +49,30 @@ function getStatusBadge(status: EmployeeExpenseStatus) {
 }
 
 export default function ExpensesPage() {
+  const queryClient = useQueryClient();
   const {
     currentEmployee,
-    employeeExpenses,
     submitEmployeeExpense,
     reviewEmployeeExpense,
   } = useMember();
+  const { adminUser } = useAuthMe();
+  const storedAuth = getStoredAuth();
 
-  const canReviewExpenses =
-    currentEmployee.isAdmin ||
-    currentEmployee.teams.includes("accounts-admin");
+  const activeUserName =
+    adminUser?.name || storedAuth.user?.name || currentEmployee.name;
+  const activeUserId = adminUser?.id
+    ? String(adminUser.id)
+    : storedAuth.user?.id
+      ? String(storedAuth.user.id)
+      : currentEmployee.id;
+  const isApiEmployee =
+    storedAuth.user_type === "employee" ||
+    adminUser?.role?.toLowerCase() === "employee";
+
+  const canReviewExpenses = isApiEmployee
+    ? false
+    : currentEmployee.isAdmin ||
+      currentEmployee.teams.includes("accounts-admin");
 
   const [statusFilter, setStatusFilter] = useState<
     "All" | EmployeeExpenseStatus
@@ -64,6 +86,7 @@ export default function ExpensesPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   // Add Expense Form State
+  const [title, setTitle] = useState("");
   const [clientName, setClientName] = useState("");
   const [docRef, setDocRef] = useState("");
   const [category, setCategory] =
@@ -74,6 +97,7 @@ export default function ExpensesPage() {
   const [receiptRef, setReceiptRef] = useState("");
   const [receiptFileName, setReceiptFileName] = useState("");
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState("");
+  const [billUrl, setBillUrl] = useState("");
   const [notes, setNotes] = useState("");
 
   const showToast = (msg: string) => {
@@ -81,10 +105,51 @@ export default function ExpensesPage() {
     setTimeout(() => setToast(null), 2800);
   };
 
+  const myExpensesQuery = useQuery({
+    queryKey: ["my-expenses", activeUserId],
+    queryFn: fetchMyExpenses,
+  });
+
+  const apiMyExpenses: EmployeeExpenseItem[] = useMemo(() => {
+    const rawList: ApiExpense[] = myExpensesQuery.data?.expenses ?? [];
+    return rawList.map((e) => {
+      const normalizedStatus: EmployeeExpenseStatus =
+        e.status?.toLowerCase() === "approved"
+          ? "Approved"
+          : e.status?.toLowerCase() === "rejected"
+            ? "Rejected"
+            : "Pending";
+      return {
+        id: String(e.id),
+        employeeId: e.user_id || activeUserId,
+        employeeName: e.employee_name || activeUserName,
+        team: currentEmployee.teams[0] || "conveyancing",
+        clientName: e.title || "Company Expense",
+        documentOrCaseRef: e.description || "Expense Claim",
+        category: "Other",
+        amount: Number(e.amount) || 0,
+        paymentDate: e.expense_date ? String(e.expense_date).slice(0, 10) : "—",
+        paymentMethod: "Online / Bill",
+        receiptRef: e.bill_file || String(e.id),
+        receiptFileName: e.bill_file || undefined,
+        receiptPreviewUrl: e.bill_url || undefined,
+        notes: e.description || undefined,
+        status: normalizedStatus,
+        submittedAt: e.created_at
+          ? new Date(e.created_at).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
+          : "Just now",
+        reviewRemarks: e.remarks || undefined,
+      };
+    });
+  }, [myExpensesQuery.data, activeUserId, activeUserName, currentEmployee.teams]);
+
   const scopedExpenses = useMemo(() => {
-    if (canReviewExpenses) return employeeExpenses;
-    return employeeExpenses.filter((e) => e.employeeId === currentEmployee.id);
-  }, [employeeExpenses, canReviewExpenses, currentEmployee.id]);
+    return apiMyExpenses;
+  }, [apiMyExpenses]);
 
   const filteredExpenses = useMemo(() => {
     if (statusFilter === "All") return scopedExpenses;
@@ -107,33 +172,60 @@ export default function ExpensesPage() {
     };
   }, [scopedExpenses]);
 
+  const createExpenseMutation = useMutation({
+    mutationFn: createExpense,
+    onSuccess: (_res, variables) => {
+      submitEmployeeExpense({
+        clientName: clientName.trim() || variables.title,
+        documentOrCaseRef: docRef.trim() || "Company Expense",
+        category,
+        amount: variables.amount,
+        paymentDate: variables.expense_date,
+        paymentMethod,
+        receiptRef,
+        receiptFileName,
+        receiptPreviewUrl: billUrl.trim() || receiptPreviewUrl,
+        notes: variables.description,
+      });
+      queryClient.invalidateQueries({ queryKey: ["my-expenses", activeUserId] });
+
+      setTitle("");
+      setClientName("");
+      setDocRef("");
+      setAmount("");
+      setReceiptRef("");
+      setReceiptFileName("");
+      setReceiptPreviewUrl("");
+      setBillUrl("");
+      setNotes("");
+      setIsAddModalOpen(false);
+      showToast("Expense submitted to Accountant & Admin for approval.");
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const numericAmt = Number(amount);
-    if (!clientName.trim() || !numericAmt || numericAmt <= 0) return;
+    const resolvedTitle =
+      title.trim() ||
+      (clientName.trim() ? `${category} - ${clientName.trim()}` : category);
+    if (!resolvedTitle || !numericAmt || numericAmt <= 0) return;
 
-    submitEmployeeExpense({
-      clientName,
-      documentOrCaseRef: docRef,
-      category,
+    const resolvedDescription =
+      notes.trim() ||
+      [clientName.trim(), docRef.trim(), paymentMethod]
+        .filter(Boolean)
+        .join(" • ") ||
+      resolvedTitle;
+
+    createExpenseMutation.mutate({
+      title: resolvedTitle,
+      description: resolvedDescription,
       amount: numericAmt,
-      paymentDate,
-      paymentMethod,
-      receiptRef,
-      receiptFileName,
-      receiptPreviewUrl,
-      notes,
+      expense_date: paymentDate,
+      bill_file: receiptFileName || receiptRef || undefined,
+      bill_url: billUrl.trim() || receiptPreviewUrl || undefined,
     });
-
-    setClientName("");
-    setDocRef("");
-    setAmount("");
-    setReceiptRef("");
-    setReceiptFileName("");
-    setReceiptPreviewUrl("");
-    setNotes("");
-    setIsAddModalOpen(false);
-    showToast("Expense submitted to Accountant & Admin for approval.");
   };
 
   return (
@@ -165,7 +257,10 @@ export default function ExpensesPage() {
 
         <button
           type="button"
-          onClick={() => setIsAddModalOpen(true)}
+          onClick={() => {
+            createExpenseMutation.reset();
+            setIsAddModalOpen(true);
+          }}
           className="inline-flex items-center gap-2 self-start rounded-full bg-[#CA8E1F] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#B47B14]"
         >
           <Plus className="h-4 w-4" />
@@ -425,10 +520,14 @@ export default function ExpensesPage() {
 
       {/* Add Expense Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+          onClick={() => setIsAddModalOpen(false)}
+        >
           <form
             onSubmit={handleSubmit}
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-[#14243B]">
@@ -446,14 +545,27 @@ export default function ExpensesPage() {
             <div className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  Client Name
+                  Expense Title
                 </label>
                 <input
                   type="text"
                   required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Court Visit Travel"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Client Name
+                </label>
+                <input
+                  type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
-                  placeholder="e.g., Rahul Sharma"
+                  placeholder="e.g., Rahul Sharma (optional for company travel)"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
                 />
               </div>
@@ -464,7 +576,6 @@ export default function ExpensesPage() {
                 </label>
                 <input
                   type="text"
-                  required
                   value={docRef}
                   onChange={(e) => setDocRef(e.target.value)}
                   placeholder="e.g., CNV-2026-104 (Agreement to Sale)"
@@ -583,16 +694,38 @@ export default function ExpensesPage() {
 
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  Notes
+                  Bill URL (Optional)
                 </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Details about the stamp duty or fee paid..."
+                <input
+                  type="url"
+                  value={billUrl}
+                  onChange={(e) => setBillUrl(e.target.value)}
+                  placeholder="https://example.com/receipt.pdf"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
                 />
               </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Description / Notes
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g., Auto/Cab fare to High Court or stamp duty details..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                />
+              </div>
+
+              {createExpenseMutation.isError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {createExpenseMutation.error instanceof Error
+                    ? createExpenseMutation.error.message
+                    : "Failed to submit expense."}
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
@@ -605,9 +738,12 @@ export default function ExpensesPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#CA8E1F] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B47B14]"
+                disabled={createExpenseMutation.isPending}
+                className="rounded-full bg-[#CA8E1F] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B47B14] disabled:opacity-60"
               >
-                Submit Expense
+                {createExpenseMutation.isPending
+                  ? "Submitting..."
+                  : "Submit Expense"}
               </button>
             </div>
           </form>

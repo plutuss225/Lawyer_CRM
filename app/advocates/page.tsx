@@ -2,10 +2,21 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCRM } from "../context/CRMContext";
 import { CloseIcon, PlusIcon, SearchIcon } from "../components/Icons";
-import { ApiEmployeeUser, fetchUsers, getStoredAuth } from "../lib/api";
+import {
+  ApiEmployeeUser,
+  ApiTeam,
+  createTeam,
+  deleteTeam,
+  fetchTeamById,
+  fetchTeamEmployees,
+  fetchTeams,
+  fetchUsers,
+  getStoredAuth,
+  updateTeam,
+} from "../lib/api";
 
 type DepartmentName =
   | "Conveyancing Team"
@@ -161,9 +172,106 @@ function getInitials(name: string) {
     .slice(0, 2);
 }
 
+interface TeamGroup {
+  id: string;
+  name: string;
+  scope: "Document" | "Case";
+  linkedTarget: string;
+  leadName: string;
+  memberNames: string[];
+  notes?: string;
+  createdAt: string;
+}
+
+const DOCUMENT_TYPES_FOR_TEAMS = [
+  "Agreement to Sale",
+  "Deed of Conveyance",
+  "Development Agreement",
+  "Gift Deed",
+  "Leave and Licence",
+  "Online Leave and Licence",
+  "RERA Complaint",
+  "Title Search Report",
+];
+
+const INITIAL_TEAMS: TeamGroup[] = [
+  {
+    id: "team-1",
+    name: "Baner Conveyancing Squad",
+    scope: "Document",
+    linkedTarget: "Agreement to Sale",
+    leadName: "Akash More",
+    memberNames: ["Akash More", "Neha Joshi", "Rohan Kulkarni"],
+    notes: "Handles Baner & Wakad property sale agreements and title checks.",
+    createdAt: "30 Dec 2026",
+  },
+  {
+    id: "team-2",
+    name: "High Court Litigation Team",
+    scope: "Case",
+    linkedTarget: "CS/2025/0412 — ABC vs XYZ",
+    leadName: "Priya Deshmukh",
+    memberNames: ["Priya Deshmukh", "Amit Sharma", "Sneha Patil"],
+    notes: "Coordinates pleadings, filings, and hearing appearances.",
+    createdAt: "29 Dec 2026",
+  },
+];
+
 export default function AdvocatesPage() {
+  const queryClient = useQueryClient();
   const { cases, setSelectedCase, setIsAddModalOpen } = useCRM();
   const [search, setSearch] = useState("");
+  const [mainTab, setMainTab] = useState<"staff" | "teams">("staff");
+  const [teams, setTeams] = useState<TeamGroup[]>(INITIAL_TEAMS);
+  const [teamStatusFilter, setTeamStatusFilter] = useState<
+    "All" | "Active" | "Inactive"
+  >("All");
+  const [isCreateTeamOpen, setIsCreateTeamOpen] = useState(false);
+  const [newTeamName, setNewTeamName] = useState("");
+  const [newTeamDescription, setNewTeamDescription] = useState("");
+  const [newTeamLeaderId, setNewTeamLeaderId] = useState("");
+  const [newTeamStatus, setNewTeamStatus] = useState(true);
+  const [newTeamMemberIds, setNewTeamMemberIds] = useState<string[]>([]);
+  const [teamMembersMap, setTeamMembersMap] = useState<Record<string, string[]>>(
+    () => {
+      if (typeof window === "undefined") return {};
+      try {
+        const saved = localStorage.getItem("legaldesk_team_members_map");
+        return saved ? JSON.parse(saved) : {};
+      } catch {
+        return {};
+      }
+    }
+  );
+  const [managingTeamId, setManagingTeamId] = useState<string | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  const [teamEmployeeStatusFilter, setTeamEmployeeStatusFilter] = useState<
+    "active" | "transferred" | "ended" | ""
+  >("active");
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
+  const [editTeamName, setEditTeamName] = useState("");
+  const [editTeamDescription, setEditTeamDescription] = useState("");
+  const [editTeamLeaderId, setEditTeamLeaderId] = useState("");
+  const [editTeamStatus, setEditTeamStatus] = useState(true);
+  const [memberPickerSearch, setMemberPickerSearch] = useState("");
+
+  const saveTeamMembersMap = (
+    updater: (prev: Record<string, string[]>) => Record<string, string[]>
+  ) => {
+    setTeamMembersMap((prev) => {
+      const next = updater(prev);
+      try {
+        localStorage.setItem(
+          "legaldesk_team_members_map",
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
   const [departmentFilter, setDepartmentFilter] = useState<
     "All" | DepartmentName
   >("All");
@@ -275,6 +383,248 @@ export default function AdvocatesPage() {
     return cases.slice(0, 2);
   }, [cases]);
 
+  const teamsQuery = useQuery({
+    queryKey: ["teams", organizationId],
+    queryFn: () => fetchTeams({ organization_id: organizationId }),
+  });
+
+  const teamDetailQuery = useQuery({
+    queryKey: ["team", selectedTeamId],
+    queryFn: () => fetchTeamById(selectedTeamId!),
+    enabled: Boolean(selectedTeamId),
+  });
+
+  const activeTeamForEmployees = selectedTeamId || managingTeamId;
+  const teamEmployeesQuery = useQuery({
+    queryKey: [
+      "team-employees",
+      activeTeamForEmployees,
+      teamEmployeeStatusFilter,
+    ],
+    queryFn: () =>
+      fetchTeamEmployees(activeTeamForEmployees!, {
+        status: teamEmployeeStatusFilter || undefined,
+      }),
+    enabled: Boolean(activeTeamForEmployees),
+  });
+
+  const apiTeams: TeamGroup[] = useMemo(() => {
+    const rawList: ApiTeam[] = teamsQuery.data?.teams ?? [];
+    return rawList.map((t) => {
+      const leaderObj = activeSourceMembers.find(
+        (m) => m.id === t.team_leader_id
+      );
+      const leaderName = leaderObj?.name || t.team_leader_id || "Team Leader";
+      const isActive = t.status === 1 || t.status === true;
+      const formattedDate = t.created_at
+        ? new Date(t.created_at).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "—";
+
+      const assignedIds = teamMembersMap[t.id] ?? [];
+      const memberNamesList = Array.from(
+        new Set([
+          leaderName,
+          ...assignedIds.map((id) => {
+            const found = activeSourceMembers.find((m) => m.id === id);
+            return found?.name || id;
+          }),
+        ])
+      );
+
+      return {
+        id: t.id,
+        name: t.team_name,
+        scope: "Case",
+        linkedTarget: isActive ? "Active" : "Inactive",
+        leadName: leaderName,
+        memberNames: memberNamesList,
+        notes: t.description,
+        createdAt: formattedDate,
+      };
+    });
+  }, [teamsQuery.data, activeSourceMembers, teamMembersMap]);
+
+  const activeSourceTeams = teamsQuery.isSuccess ? apiTeams : teams;
+
+  const filteredTeams = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return activeSourceTeams.filter((t) => {
+      const matchesStatus =
+        teamStatusFilter === "All" || t.linkedTarget === teamStatusFilter;
+      const matchesSearch =
+        !q ||
+        t.name.toLowerCase().includes(q) ||
+        (t.notes || "").toLowerCase().includes(q) ||
+        t.leadName.toLowerCase().includes(q) ||
+        t.memberNames.some((m) => m.toLowerCase().includes(q));
+      return matchesStatus && matchesSearch;
+    });
+  }, [activeSourceTeams, teamStatusFilter, search]);
+
+  const createTeamMutation = useMutation({
+    mutationFn: createTeam,
+    onSuccess: (res, variables) => {
+      const leaderObj = activeSourceMembers.find(
+        (m) => m.id === variables.team_leader_id
+      );
+      const leaderName = leaderObj?.name || "Team Leader";
+      const createdId = res.team?.id || `team-${Date.now()}`;
+      const selectedMemberIds = Array.from(
+        new Set([variables.team_leader_id, ...newTeamMemberIds])
+      );
+      const selectedMemberNames = selectedMemberIds.map((id) => {
+        const found = activeSourceMembers.find((m) => m.id === id);
+        return found?.name || id;
+      });
+
+      if (res.team?.id) {
+        saveTeamMembersMap((prev) => ({
+          ...prev,
+          [createdId]: selectedMemberIds,
+        }));
+      }
+
+      setTeams((prev) => [
+        {
+          id: createdId,
+          name: variables.team_name,
+          scope: "Case",
+          linkedTarget: variables.status ? "Active" : "Inactive",
+          leadName: leaderName,
+          memberNames: selectedMemberNames,
+          notes: variables.description,
+          createdAt: "Today",
+        },
+        ...prev,
+      ]);
+      queryClient.invalidateQueries({ queryKey: ["teams", organizationId] });
+      setNewTeamName("");
+      setNewTeamDescription("");
+      setNewTeamStatus(true);
+      setNewTeamMemberIds([]);
+      setIsCreateTeamOpen(false);
+    },
+  });
+
+  const handleCreateTeam = (e: React.FormEvent) => {
+    e.preventDefault();
+    const leaderId = newTeamLeaderId || activeSourceMembers[0]?.id || "";
+    if (!newTeamName.trim() || !leaderId) return;
+
+    createTeamMutation.mutate({
+      organization_id: organizationId,
+      team_name: newTeamName.trim(),
+      description: newTeamDescription.trim(),
+      team_leader_id: leaderId,
+      status: newTeamStatus,
+    });
+  };
+
+  const updateTeamMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: {
+        team_name: string;
+        description: string;
+        team_leader_id: string;
+        status: boolean;
+      };
+    }) => updateTeam(id, payload),
+    onSuccess: (_res, variables) => {
+      if (!teamsQuery.isSuccess) {
+        const leaderObj = activeSourceMembers.find(
+          (m) => m.id === variables.payload.team_leader_id
+        );
+        const leaderName = leaderObj?.name || "Team Leader";
+        setTeams((prev) =>
+          prev.map((t) =>
+            t.id === variables.id
+              ? {
+                  ...t,
+                  name: variables.payload.team_name,
+                  notes: variables.payload.description,
+                  leadName: leaderName,
+                  linkedTarget: variables.payload.status ? "Active" : "Inactive",
+                }
+              : t
+          )
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["teams", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["team", variables.id] });
+      setEditingTeamId(null);
+    },
+  });
+
+  const openEditTeamModal = (teamId: string) => {
+    const rawApiTeam = teamsQuery.data?.teams.find((t) => t.id === teamId);
+    const localTeam = activeSourceTeams.find((t) => t.id === teamId);
+    if (rawApiTeam) {
+      setEditTeamName(rawApiTeam.team_name || "");
+      setEditTeamDescription(rawApiTeam.description || "");
+      setEditTeamLeaderId(
+        rawApiTeam.team_leader_id || activeSourceMembers[0]?.id || ""
+      );
+      setEditTeamStatus(
+        rawApiTeam.status === 1 || rawApiTeam.status === true
+      );
+    } else if (localTeam) {
+      const matchedLeader = activeSourceMembers.find(
+        (m) => m.name === localTeam.leadName
+      );
+      setEditTeamName(localTeam.name);
+      setEditTeamDescription(localTeam.notes || "");
+      setEditTeamLeaderId(
+        matchedLeader?.id || activeSourceMembers[0]?.id || ""
+      );
+      setEditTeamStatus(localTeam.linkedTarget !== "Inactive");
+    }
+    updateTeamMutation.reset();
+    setEditingTeamId(teamId);
+  };
+
+  const handleUpdateTeam = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTeamId) return;
+    const leaderId = editTeamLeaderId || activeSourceMembers[0]?.id || "";
+    if (!editTeamName.trim() || !leaderId) return;
+
+    updateTeamMutation.mutate({
+      id: editingTeamId,
+      payload: {
+        team_name: editTeamName.trim(),
+        description: editTeamDescription.trim(),
+        team_leader_id: leaderId,
+        status: editTeamStatus,
+      },
+    });
+  };
+
+  const deleteTeamMutation = useMutation({
+    mutationFn: deleteTeam,
+    onSuccess: (_res, deletedId) => {
+      setTeams((prev) => prev.filter((t) => t.id !== deletedId));
+      saveTeamMembersMap((prev) => {
+        if (!(deletedId in prev)) return prev;
+        const next = { ...prev };
+        delete next[deletedId];
+        return next;
+      });
+      if (selectedTeamId === deletedId) {
+        setSelectedTeamId(null);
+      }
+      queryClient.invalidateQueries({ queryKey: ["teams", organizationId] });
+      queryClient.removeQueries({ queryKey: ["team", deletedId] });
+    },
+  });
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -292,24 +642,233 @@ export default function AdvocatesPage() {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-[#14243B]">
-                Employees &amp; Staff Directory
+                Teams &amp; Staff
               </h2>
               <p className="text-xs text-slate-500">
-                Browse departments: Conveyancing, Registration, Court Team,
-                Interns &amp; Account / Admin
+                Manage staff directory and create dedicated teams for any document
+                or case
               </p>
             </div>
           </div>
         </div>
 
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#CB8F1F] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#B47B14] transition"
-        >
-          <PlusIcon className="w-4 h-4" />
-          <span>Add Member</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white/80 p-1 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setMainTab("staff")}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                mainTab === "staff"
+                  ? "bg-[#14243B] text-white shadow-xs"
+                  : "text-slate-600 hover:text-[#14243B]"
+              }`}
+            >
+              Staff ({usersQuery.data?.pagination?.total ?? activeSourceMembers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMainTab("teams")}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                mainTab === "teams"
+                  ? "bg-[#14243B] text-white shadow-xs"
+                  : "text-slate-600 hover:text-[#14243B]"
+              }`}
+            >
+              Teams ({activeSourceTeams.length})
+            </button>
+          </div>
+
+          {mainTab === "staff" ? (
+            <button
+              onClick={() => setIsAddModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#CB8F1F] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#B47B14] transition"
+            >
+              <PlusIcon className="w-4 h-4" />
+              <span>Add Member</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                const defaultLeaderId = activeSourceMembers[0]?.id || "";
+                setNewTeamLeaderId(defaultLeaderId);
+                setNewTeamMemberIds(defaultLeaderId ? [defaultLeaderId] : []);
+                createTeamMutation.reset();
+                setIsCreateTeamOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#CB8F1F] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#B47B14] transition"
+            >
+              <PlusIcon className="w-4 h-4" />
+              <span>Create Team</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {mainTab === "teams" ? (
+        <div className="space-y-5">
+          {/* Teams Filter Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/75 backdrop-blur-md p-3 shadow-xs">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search teams, linked document/case, or members..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[#CA8E1F]"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(["All", "Active", "Inactive"] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setTeamStatusFilter(st)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    teamStatusFilter === st
+                      ? "bg-[#CA8E1F] text-white"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {st === "All" ? "All Teams" : st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {teamsQuery.isError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+              {teamsQuery.error instanceof Error
+                ? teamsQuery.error.message
+                : "Failed to load teams from API."}
+            </div>
+          )}
+
+          {deleteTeamMutation.isError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+              {deleteTeamMutation.error instanceof Error
+                ? deleteTeamMutation.error.message
+                : "Failed to delete team."}
+            </div>
+          )}
+
+          {teamsQuery.isLoading && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white/70 p-5"
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Teams Grid */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {filteredTeams.map((team) => (
+              <div
+                key={team.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 border-l-4 border-l-[#C5A065] bg-white/80 backdrop-blur-md p-5 shadow-xs"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                        team.linkedTarget === "Active"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-slate-100 text-slate-600 border border-slate-200"
+                      }`}
+                    >
+                      {team.linkedTarget}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {team.createdAt}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-2.5 text-base font-bold text-[#14243B]">
+                    {team.name}
+                  </h3>
+                  {team.notes && (
+                    <p className="mt-2 text-xs text-slate-600">{team.notes}</p>
+                  )}
+
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <div className="text-[11px] text-slate-500">
+                      Team Leader:{" "}
+                      <span className="font-semibold text-[#14243B]">
+                        {team.leadName}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {team.memberNames.map((m) => (
+                        <span
+                          key={m}
+                          className="rounded-full border border-slate-200 bg-[#FAF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#14243B]"
+                        >
+                          {m}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTeamId(team.id)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14243B] hover:border-[#CA8E1F] hover:bg-[#FAF7F0]"
+                    >
+                      👁️ View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditTeamModal(team.id)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14243B] hover:border-[#CA8E1F] hover:bg-[#FAF7F0]"
+                    >
+                      ✏️ Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMemberPickerSearch("");
+                        setManagingTeamId(team.id);
+                      }}
+                      className="rounded-lg border border-[#CA8E1F]/40 bg-[#FAF7F0] px-2.5 py-1 text-[11px] font-semibold text-[#B47B14] hover:bg-[#CA8E1F]/15"
+                    >
+                      + Members
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={
+                      deleteTeamMutation.isPending &&
+                      deleteTeamMutation.variables === team.id
+                    }
+                    onClick={() => deleteTeamMutation.mutate(team.id)}
+                    className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                  >
+                    {deleteTeamMutation.isPending &&
+                    deleteTeamMutation.variables === team.id
+                      ? "Deleting..."
+                      : "Delete"}
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {filteredTeams.length === 0 && !teamsQuery.isLoading && (
+              <div className="col-span-full rounded-2xl border border-slate-200 bg-white/75 p-10 text-center text-sm text-slate-500">
+                No teams found.
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* Department KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -532,6 +1091,679 @@ export default function AdvocatesPage() {
               </div>
             )
           }
+        </>
+      )}
+
+      {/* Create Team Modal */}
+      {isCreateTeamOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+          onClick={() => setIsCreateTeamOpen(false)}
+        >
+          <form
+            onSubmit={handleCreateTeam}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#14243B]">
+                Create Team
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsCreateTeamOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3.5 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Team Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  placeholder="e.g., Litigation Team"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={newTeamDescription}
+                  onChange={(e) => setNewTeamDescription(e.target.value)}
+                  placeholder="Handles civil and criminal litigation cases"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Team Leader
+                  </label>
+                  <select
+                    required
+                    value={newTeamLeaderId || activeSourceMembers[0]?.id || ""}
+                    onChange={(e) => setNewTeamLeaderId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                  >
+                    {activeSourceMembers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Status
+                  </label>
+                  <select
+                    value={newTeamStatus ? "true" : "false"}
+                    onChange={(e) => setNewTeamStatus(e.target.value === "true")}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                  >
+                    <option value="true">Active (true)</option>
+                    <option value="false">Inactive (false)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-semibold text-slate-700">
+                  Team Members ({newTeamMemberIds.length} selected)
+                </label>
+                <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-[#FAF7F0]/50 p-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeSourceMembers.map((m) => {
+                      const isSelected =
+                        newTeamMemberIds.includes(m.id) ||
+                        m.id === (newTeamLeaderId || activeSourceMembers[0]?.id);
+                      const isLeader =
+                        m.id === (newTeamLeaderId || activeSourceMembers[0]?.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            if (isLeader) return;
+                            setNewTeamMemberIds((prev) =>
+                              prev.includes(m.id)
+                                ? prev.filter((id) => id !== m.id)
+                                : [...prev, m.id]
+                            );
+                          }}
+                          className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                            isSelected
+                              ? "bg-[#14243B] text-white"
+                              : "border border-slate-200 bg-white text-slate-700 hover:border-[#CA8E1F]"
+                          }`}
+                        >
+                          {isSelected ? "✓ " : "+ "}
+                          {m.name}
+                          {isLeader ? " (Lead)" : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {createTeamMutation.isError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {createTeamMutation.error instanceof Error
+                    ? createTeamMutation.error.message
+                    : "Failed to create team"}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsCreateTeamOpen(false)}
+                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={createTeamMutation.isPending}
+                className="rounded-full bg-[#CA8E1F] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B47B14] disabled:opacity-60"
+              >
+                {createTeamMutation.isPending ? "Creating..." : "Create Team"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Manage Team Members Modal */}
+      {managingTeamId &&
+        (() => {
+          const managingTeam = activeSourceTeams.find(
+            (t) => t.id === managingTeamId
+          );
+          if (!managingTeam) return null;
+          const rawApiTeam = teamsQuery.data?.teams.find(
+            (t) => t.id === managingTeamId
+          );
+          const leaderId = rawApiTeam?.team_leader_id;
+          const apiAssignedIds =
+            teamEmployeesQuery.data?.team?.id === managingTeamId
+              ? teamEmployeesQuery.data.employees.map((e) => e.id)
+              : [];
+          const currentIds = Array.from(
+            new Set([
+              ...(teamMembersMap[managingTeamId] ?? []),
+              ...apiAssignedIds,
+            ])
+          );
+          const filteredPickerMembers = activeSourceMembers.filter(
+            (m) =>
+              !memberPickerSearch.trim() ||
+              m.name.toLowerCase().includes(memberPickerSearch.toLowerCase()) ||
+              m.email.toLowerCase().includes(memberPickerSearch.toLowerCase())
+          );
+
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+              onClick={() => setManagingTeamId(null)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#14243B]">
+                      Manage Team Members
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {managingTeam.name} • Lead: {managingTeam.leadName}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManagingTeamId(null)}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                  >
+                    <CloseIcon className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  <div className="relative">
+                    <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <input
+                      type="text"
+                      value={memberPickerSearch}
+                      onChange={(e) => setMemberPickerSearch(e.target.value)}
+                      placeholder="Search staff by name or email..."
+                      className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-xs text-slate-700 outline-none focus:border-[#CA8E1F]"
+                    />
+                  </div>
+
+                  <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 bg-[#FAF7F0]/50 p-2.5">
+                    {filteredPickerMembers.map((m) => {
+                      const isLeader = m.id === leaderId;
+                      const isAdded = isLeader || currentIds.includes(m.id);
+                      return (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-[#14243B]">
+                              {m.name}
+                              {isLeader ? " (Team Leader)" : ""}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500">
+                              {m.email}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isLeader}
+                            onClick={() => {
+                              saveTeamMembersMap((prev) => {
+                                const existing = prev[managingTeamId] ?? [];
+                                const nextIds = existing.includes(m.id)
+                                  ? existing.filter((id) => id !== m.id)
+                                  : [...existing, m.id];
+                                return { ...prev, [managingTeamId]: nextIds };
+                              });
+                              if (!teamsQuery.isSuccess) {
+                                setTeams((prev) =>
+                                  prev.map((t) => {
+                                    if (t.id !== managingTeamId) return t;
+                                    const has = t.memberNames.includes(m.name);
+                                    return {
+                                      ...t,
+                                      memberNames: has
+                                        ? t.memberNames.filter(
+                                            (n) => n !== m.name
+                                          )
+                                        : [...t.memberNames, m.name],
+                                    };
+                                  })
+                                );
+                              }
+                            }}
+                            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                              isLeader
+                                ? "bg-amber-50 text-[#B47B14] border border-amber-200"
+                                : isAdded
+                                  ? "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+                                  : "bg-[#14243B] text-white hover:bg-[#1e3557]"
+                            }`}
+                          >
+                            {isLeader
+                              ? "Leader"
+                              : isAdded
+                                ? "Remove"
+                                : "+ Add"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {filteredPickerMembers.length === 0 && (
+                      <p className="py-4 text-center text-xs text-slate-400">
+                        No matching staff found.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-5 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setManagingTeamId(null)}
+                    className="rounded-full bg-[#CA8E1F] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B47B14]"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* Team Details Modal (GET /api/teams/{id}) */}
+      {selectedTeamId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+          onClick={() => setSelectedTeamId(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 border-t-4 border-t-[#C5A065] bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#14243B]">
+                Team Details
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedTeamId(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            {teamDetailQuery.isLoading ? (
+              <div className="mt-4 space-y-3">
+                <div className="h-6 w-1/2 animate-pulse rounded-lg bg-slate-100" />
+                <div className="h-16 w-full animate-pulse rounded-xl bg-slate-100" />
+                <div className="h-20 w-full animate-pulse rounded-xl bg-slate-100" />
+              </div>
+            ) : teamDetailQuery.isError ? (
+              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+                {teamDetailQuery.error instanceof Error
+                  ? teamDetailQuery.error.message
+                  : "Team not found."}
+              </div>
+            ) : (
+              (() => {
+                const detail =
+                  teamDetailQuery.data?.team ?? teamDetailQuery.data?.data;
+                if (!detail) {
+                  return (
+                    <p className="mt-4 text-xs text-slate-500">
+                      No team details available.
+                    </p>
+                  );
+                }
+                const leaderObj = activeSourceMembers.find(
+                  (m) => m.id === detail.team_leader_id
+                );
+                const leaderName =
+                  leaderObj?.name || detail.team_leader_id || "—";
+                const isActive =
+                  detail.status === 1 || detail.status === true;
+                const assignedIds = teamMembersMap[detail.id] ?? [];
+                const memberNames = Array.from(
+                  new Set([
+                    leaderName,
+                    ...assignedIds.map((id) => {
+                      const found = activeSourceMembers.find(
+                        (m) => m.id === id
+                      );
+                      return found?.name || id;
+                    }),
+                  ])
+                );
+
+                return (
+                  <div className="mt-4 space-y-4 text-xs">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h4 className="text-lg font-bold text-[#14243B]">
+                          {detail.team_name}
+                        </h4>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          ID: {detail.id}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                          isActive
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-slate-100 text-slate-600 border border-slate-200"
+                        }`}
+                      >
+                        {isActive ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-[#FAF7F0]/60 p-3.5">
+                      <p className="font-semibold text-slate-500">Description</p>
+                      <p className="mt-1 text-slate-700">
+                        {detail.description || "No description provided."}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-slate-200 p-3">
+                        <p className="text-[11px] text-slate-500">Team Leader</p>
+                        <p className="mt-0.5 font-semibold text-[#14243B]">
+                          {leaderName}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 p-3">
+                        <p className="text-[11px] text-slate-500">Created At</p>
+                        <p className="mt-0.5 font-semibold text-[#14243B]">
+                          {detail.created_at
+                            ? new Date(detail.created_at).toLocaleDateString(
+                                "en-IN",
+                                {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                }
+                              )
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-slate-700">
+                          Assigned Employees (
+                          {teamEmployeesQuery.data?.employees?.length ??
+                            memberNames.length}
+                          )
+                        </p>
+                        <select
+                          value={teamEmployeeStatusFilter}
+                          onChange={(e) =>
+                            setTeamEmployeeStatusFilter(
+                              e.target.value as
+                                | "active"
+                                | "transferred"
+                                | "ended"
+                                | ""
+                            )
+                          }
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 outline-none focus:border-[#CA8E1F]"
+                        >
+                          <option value="active">Status: Active</option>
+                          <option value="transferred">
+                            Status: Transferred
+                          </option>
+                          <option value="ended">Status: Ended</option>
+                          <option value="">All Statuses</option>
+                        </select>
+                      </div>
+
+                      {teamEmployeesQuery.isLoading ? (
+                        <div className="space-y-2">
+                          <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                          <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                        </div>
+                      ) : teamEmployeesQuery.isError ? (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
+                          {teamEmployeesQuery.error instanceof Error
+                            ? teamEmployeesQuery.error.message
+                            : "Failed to load team employees."}
+                        </div>
+                      ) : teamEmployeesQuery.data?.employees &&
+                        teamEmployeesQuery.data.employees.length > 0 ? (
+                        <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
+                          {teamEmployeesQuery.data.employees.map((emp) => (
+                            <div
+                              key={emp.assignment_id || emp.id}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#FAF7F0]/60 px-3 py-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <p className="truncate font-semibold text-[#14243B]">
+                                    {emp.full_name}
+                                  </p>
+                                  {(emp.is_primary === 1 ||
+                                    emp.is_primary === true) && (
+                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-[#B47B14]">
+                                      Primary
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="truncate text-[11px] text-slate-500">
+                                  {emp.email} • {emp.phone}
+                                </p>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize ${
+                                  emp.assignment_status === "active"
+                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    : "bg-slate-100 text-slate-600 border border-slate-200"
+                                }`}
+                              >
+                                {emp.assignment_status}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-[11px] text-slate-500">
+                          No{" "}
+                          {teamEmployeeStatusFilter
+                            ? `${teamEmployeeStatusFilter} `
+                            : ""}
+                          employees assigned to this team.
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const id = detail.id;
+                          setSelectedTeamId(null);
+                          openEditTeamModal(id);
+                        }}
+                        className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#14243B] hover:border-[#CA8E1F]"
+                      >
+                        Edit Team
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const id = detail.id;
+                          setSelectedTeamId(null);
+                          setMemberPickerSearch("");
+                          setManagingTeamId(id);
+                        }}
+                        className="rounded-full border border-[#CA8E1F]/50 bg-[#FAF7F0] px-4 py-2 text-xs font-semibold text-[#B47B14] hover:bg-[#CA8E1F]/15"
+                      >
+                        Manage Members
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTeamId(null)}
+                        className="rounded-full bg-[#14243B] px-5 py-2 text-xs font-semibold text-white"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Edit Team Modal (PATCH /api/teams/{id}) */}
+      {editingTeamId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+          onClick={() => setEditingTeamId(null)}
+        >
+          <form
+            onSubmit={handleUpdateTeam}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#14243B]">
+                Update Team
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingTeamId(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3.5 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Team Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTeamName}
+                  onChange={(e) => setEditTeamName(e.target.value)}
+                  placeholder="e.g., Litigation Team"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={editTeamDescription}
+                  onChange={(e) => setEditTeamDescription(e.target.value)}
+                  placeholder="Team description"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Team Leader
+                  </label>
+                  <select
+                    required
+                    value={editTeamLeaderId || activeSourceMembers[0]?.id || ""}
+                    onChange={(e) => setEditTeamLeaderId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                  >
+                    {activeSourceMembers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Status
+                  </label>
+                  <select
+                    value={editTeamStatus ? "true" : "false"}
+                    onChange={(e) => setEditTeamStatus(e.target.value === "true")}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-700 outline-none focus:border-[#CA8E1F]"
+                  >
+                    <option value="true">Active (true)</option>
+                    <option value="false">Inactive (false)</option>
+                  </select>
+                </div>
+              </div>
+
+              {updateTeamMutation.isError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {updateTeamMutation.error instanceof Error
+                    ? updateTeamMutation.error.message
+                    : "Failed to update team"}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingTeamId(null)}
+                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updateTeamMutation.isPending}
+                className="rounded-full bg-[#CA8E1F] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B47B14] disabled:opacity-60"
+              >
+                {updateTeamMutation.isPending ? "Updating..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
           {/* Member Detail Modal Popup */ }
           {

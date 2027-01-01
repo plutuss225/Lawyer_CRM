@@ -408,9 +408,52 @@ export default function TransactionsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {/* Two primary tabs: Income & Expense */}
+          <div className="inline-flex rounded-full border border-slate-200/90 bg-white/85 p-1 shadow-2xs backdrop-blur-xl">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab(activeTab === "Income" ? "All" : "Income");
+                setFormType("Income");
+                setCurrentPage(1);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                activeTab === "Income"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-[#14243B]"
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5" />
+              Income ({totals.incomeCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab(activeTab === "Expenses" ? "All" : "Expenses");
+                setFormType("Expense");
+                setCurrentPage(1);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                activeTab === "Expenses"
+                  ? "bg-rose-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-[#14243B]"
+              }`}
+            >
+              <MinusCircle className="h-3.5 w-3.5" />
+              Expense ({totals.expenseCount})
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setIsRecordModalOpen(true)}
+            onClick={() => {
+              if (activeTab === "Expenses") {
+                setFormType("Expense");
+              } else if (activeTab === "Income") {
+                setFormType("Income");
+              }
+              setIsRecordModalOpen(true);
+            }}
             className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#D9911A] to-[#C27B0E] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-105"
           >
             <Plus className="h-4 w-4" />

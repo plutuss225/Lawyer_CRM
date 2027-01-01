@@ -516,3 +516,230 @@ export async function fetchUsers(
     method: "GET",
   });
 }
+
+export interface CreateTeamPayload {
+  organization_id: string;
+  team_name: string;
+  description: string;
+  team_leader_id: string;
+  status: boolean;
+}
+
+export interface CreateTeamResponse {
+  status?: string;
+  message?: string;
+  team?: {
+    id?: string;
+    organization_id?: string;
+    team_name?: string;
+    description?: string;
+    team_leader_id?: string;
+    status?: boolean | number;
+  };
+  data?: unknown;
+}
+
+export async function createTeam(
+  payload: CreateTeamPayload
+): Promise<CreateTeamResponse> {
+  return apiFetch<CreateTeamResponse>("/api/teams", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface ApiTeam {
+  id: string;
+  organization_id: string;
+  team_name: string;
+  description: string;
+  team_leader_id: string;
+  status: number | boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FetchTeamsParams {
+  organization_id?: string;
+}
+
+export interface FetchTeamsResponse {
+  status: string;
+  teams: ApiTeam[];
+}
+
+export async function fetchTeams(
+  params: FetchTeamsParams = {}
+): Promise<FetchTeamsResponse> {
+  const query = new URLSearchParams();
+  if (params.organization_id) {
+    query.set("organization_id", params.organization_id);
+  }
+  const qs = query.toString();
+  return apiFetch<FetchTeamsResponse>(`/api/teams${qs ? `?${qs}` : ""}`, {
+    method: "GET",
+  });
+}
+
+export interface FetchTeamByIdResponse {
+  status?: string;
+  team?: ApiTeam;
+  data?: ApiTeam;
+}
+
+export async function fetchTeamById(
+  id: string
+): Promise<FetchTeamByIdResponse> {
+  return apiFetch<FetchTeamByIdResponse>(
+    `/api/teams/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export interface UpdateTeamPayload {
+  team_name: string;
+  description: string;
+  team_leader_id: string;
+  status: boolean;
+}
+
+export interface UpdateTeamResponse {
+  status?: string;
+  message?: string;
+  team?: ApiTeam;
+  data?: ApiTeam;
+}
+
+export async function updateTeam(
+  id: string,
+  payload: UpdateTeamPayload
+): Promise<UpdateTeamResponse> {
+  return apiFetch<UpdateTeamResponse>(
+    `/api/teams/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export interface DeleteTeamResponse {
+  status?: string;
+  message?: string;
+}
+
+export async function deleteTeam(id: string): Promise<DeleteTeamResponse> {
+  return apiFetch<DeleteTeamResponse>(
+    `/api/teams/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+export interface ApiTeamEmployee {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  account_status: string;
+  shift_id: string | null;
+  assignment_id: string;
+  designation_id: string | null;
+  is_primary: number | boolean;
+  effective_from: string | null;
+  effective_to: string | null;
+  assignment_status: string;
+}
+
+export interface FetchTeamEmployeesParams {
+  status?: "active" | "transferred" | "ended" | "";
+}
+
+export interface FetchTeamEmployeesResponse {
+  status: string;
+  team: {
+    id: string;
+    team_name: string;
+  };
+  employees: ApiTeamEmployee[];
+}
+
+export async function fetchTeamEmployees(
+  id: string,
+  params: FetchTeamEmployeesParams = {}
+): Promise<FetchTeamEmployeesResponse> {
+  const query = new URLSearchParams();
+  if (params.status) {
+    query.set("status", params.status);
+  }
+  const qs = query.toString();
+  return apiFetch<FetchTeamEmployeesResponse>(
+    `/api/teams/${encodeURIComponent(id)}/employees${qs ? `?${qs}` : ""}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export interface CreateExpensePayload {
+  title: string;
+  description: string;
+  amount: number;
+  expense_date: string;
+  bill_file?: string;
+  bill_url?: string;
+}
+
+export interface CreateExpenseResponse {
+  status?: string;
+  message?: string;
+  expense?: {
+    id?: string;
+    title?: string;
+    description?: string;
+    amount?: number;
+    expense_date?: string;
+    bill_file?: string;
+    bill_url?: string;
+    status?: string;
+  };
+  data?: unknown;
+}
+
+export async function createExpense(
+  payload: CreateExpensePayload
+): Promise<CreateExpenseResponse> {
+  return apiFetch<CreateExpenseResponse>("/api/expenses", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface ApiExpense {
+  id: string;
+  user_id?: string;
+  employee_name?: string;
+  title: string;
+  description?: string;
+  amount: number | string;
+  expense_date?: string;
+  bill_file?: string | null;
+  bill_url?: string | null;
+  status?: string;
+  remarks?: string | null;
+  created_at?: string;
+}
+
+export interface FetchMyExpensesResponse {
+  status: string;
+  expenses: ApiExpense[];
+}
+
+export async function fetchMyExpenses(): Promise<FetchMyExpensesResponse> {
+  return apiFetch<FetchMyExpensesResponse>("/api/expenses/my", {
+    method: "GET",
+  });
+}
