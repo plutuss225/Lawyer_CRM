@@ -94,7 +94,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token && pathname !== "/login") {
+    if (!token && pathname !== "/login" && pathname !== "/signup") {
       router.replace("/login");
     }
   }, [pathname, router]);
@@ -159,11 +159,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     updateCase,
   } = useCRM();
 
-  if (pathname === "/login") {
-    return <>{children}</>;
-  }
-
-  if (pathname === "/login") {
+  if (pathname === "/login" || pathname === "/signup") {
     return <>{children}</>;
   }
 

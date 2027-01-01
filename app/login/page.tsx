@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { Scale, Lock, Mail, LogIn } from "lucide-react";
@@ -90,6 +91,16 @@ export default function LoginPage() {
             {loginMutation.isPending ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        <p className="mt-5 text-center text-xs text-slate-500">
+          New employee?{" "}
+          <Link
+            href="/signup"
+            className="font-semibold text-[#B47B14] hover:underline"
+          >
+            Create an account
+          </Link>
+        </p>
       </div>
     </div>
   );

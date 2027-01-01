@@ -16,6 +16,34 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
+export interface SignupPayload {
+  organization_code: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  password: string;
+  profile_image?: string;
+}
+
+export async function signupUser(payload: SignupPayload) {
+  const res = await fetch(`${API_BASE_URL}/api/users/signup`, {
+    method: "POST",
+    headers: {
+      accept: "*/*",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    throw new Error(data.message || data.error || "Signup failed");
+  }
+
+  return data;
+}
+
 export async function loginUser(payload: {
   email: string;
   password: string;
