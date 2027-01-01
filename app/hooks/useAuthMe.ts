@@ -1,23 +1,62 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AuthUser, fetchAuthMe, getStoredAuth } from "../lib/api";
 
-export function useAuthMe() {
-  const [hasToken, setHasToken] = useState(false);
-  const [cachedUser, setCachedUser] = useState<AuthUser | null>(null);
+function subscribeAuthStore(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
 
-  useEffect(() => {
-    const { token, user } = getStoredAuth();
-    setHasToken(Boolean(token));
-    if (user) {
-      setCachedUser(user);
+function getTokenSnapshot(): string | null {
+  return getStoredAuth().token;
+}
+
+function getUserTypeSnapshot(): string | null {
+  const { user_type, user } = getStoredAuth();
+  return user_type ?? user?.role ?? null;
+}
+
+function getRawUserSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem("user");
+}
+
+function getServerNull(): string | null {
+  return null;
+}
+
+export function useAuthMe() {
+  const token = useSyncExternalStore(
+    subscribeAuthStore,
+    getTokenSnapshot,
+    getServerNull
+  );
+  const userType = useSyncExternalStore(
+    subscribeAuthStore,
+    getUserTypeSnapshot,
+    getServerNull
+  );
+  const rawUser = useSyncExternalStore(
+    subscribeAuthStore,
+    getRawUserSnapshot,
+    getServerNull
+  );
+
+  let cachedUser: AuthUser | null = null;
+  if (rawUser) {
+    try {
+      cachedUser = JSON.parse(rawUser) as AuthUser;
+    } catch {
+      cachedUser = null;
     }
-  }, []);
+  }
+
+  const hasToken = Boolean(token);
 
   const query = useQuery<AuthUser, Error>({
-    queryKey: ["auth", "me"],
+    queryKey: ["auth", "me", userType],
     queryFn: fetchAuthMe,
     enabled: hasToken,
     retry: false,

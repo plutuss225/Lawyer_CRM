@@ -2,7 +2,7 @@ export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000";
 
 export interface AuthUser {
-  id: number;
+  id: number | string;
   name: string;
   full_name?: string;
   email: string;
@@ -11,7 +11,11 @@ export interface AuthUser {
   user_type?: string;
   organization_id: string;
   organization_code?: string;
-  profile_image?: string;
+  profile_image?: string | null;
+  account_status?: string;
+  email_verified?: number;
+  last_login?: string | null;
+  created_at?: string;
 }
 
 export interface LoginResponse {
@@ -107,9 +111,8 @@ export function getStoredAuth(): {
 
 export function clearStoredAuth() {
   if (typeof window === "undefined") return;
-  localStorage.removeItem("token");
-  localStorage.removeItem("user_type");
-  localStorage.removeItem("user");
+  window.localStorage.clear();
+  window.dispatchEvent(new Event("legaldesk-employee-change"));
 }
 
 export function logoutAndRedirect() {
@@ -153,7 +156,53 @@ export async function apiFetch<T = unknown>(
   return data as T;
 }
 
+function normalizeProfileImage(img: unknown): string | null {
+  if (
+    typeof img === "string" &&
+    (img.startsWith("http") || img.startsWith("/") || img.startsWith("data:"))
+  ) {
+    return img;
+  }
+  return null;
+}
+
+export async function fetchEmployeeMe(): Promise<AuthUser> {
+  const response = await apiFetch<
+    AuthUser | { user?: AuthUser; data?: AuthUser }
+  >("/api/users/me", {
+    method: "GET",
+  });
+
+  const raw =
+    (response as { user?: AuthUser; data?: AuthUser }).user ??
+    (response as { user?: AuthUser; data?: AuthUser }).data ??
+    (response as AuthUser);
+
+  const normalized: AuthUser = {
+    ...raw,
+    name: raw.name || raw.full_name || "Employee",
+    role: raw.role || "employee",
+    profile_image: normalizeProfileImage(raw.profile_image),
+  };
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem("user", JSON.stringify(normalized));
+  }
+
+  return normalized;
+}
+
 export async function fetchAuthMe(): Promise<AuthUser> {
+  const { user_type, user } = getStoredAuth();
+  const isEmployee =
+    user_type === "employee" ||
+    user?.role?.toLowerCase() === "employee" ||
+    user?.user_type?.toLowerCase() === "employee";
+
+  if (isEmployee) {
+    return fetchEmployeeMe();
+  }
+
   const response = await apiFetch<
     AuthUser | { user?: AuthUser; data?: AuthUser }
   >("/api/auth/me", {
@@ -168,6 +217,7 @@ export async function fetchAuthMe(): Promise<AuthUser> {
   const normalized: AuthUser = {
     ...raw,
     name: raw.name || raw.full_name || "Admin",
+    profile_image: normalizeProfileImage(raw.profile_image),
   };
 
   if (typeof window !== "undefined") {
@@ -405,4 +455,64 @@ export async function fetchFieldLocations(params: {
     `/api/attendance/field-locations${queryStr ? `?${queryStr}` : ""}`,
     { method: "GET" }
   );
+}
+export interface FetchUsersParams {
+  organization_id?: string;
+  search?: string;
+  account_status?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ApiEmployeeUser {
+  id: string;
+  organization_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  shift_id: string | null;
+  account_status: string;
+  email_verified: number;
+  last_login: string | null;
+  created_at: string;
+  role?: string;
+  department?: string;
+  profile_image?: string | null;
+}
+
+export interface FetchUsersResponse {
+  status: string;
+  employees: ApiEmployeeUser[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    total_pages: number;
+  };
+}
+
+export async function fetchUsers(
+  params: FetchUsersParams = {}
+): Promise<FetchUsersResponse> {
+  const query = new URLSearchParams();
+  if (params.organization_id) {
+    query.set("organization_id", params.organization_id);
+  }
+  if (params.search) {
+    query.set("search", params.search);
+  }
+  if (params.account_status) {
+    query.set("account_status", params.account_status);
+  }
+  if (params.page !== undefined) {
+    query.set("page", String(params.page));
+  }
+  if (params.limit !== undefined) {
+    query.set("limit", String(params.limit));
+  }
+
+  const qs = query.toString();
+  return apiFetch<FetchUsersResponse>(`/api/users${qs ? `?${qs}` : ""}`, {
+    method: "GET",
+  });
 }
