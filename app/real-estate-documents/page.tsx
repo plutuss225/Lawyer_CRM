@@ -364,7 +364,7 @@ export default function RealEstateDocumentsPage() {
               </span>
               <span className="ml-auto flex items-center gap-1"><span className="rounded-full bg-[#CA8E1F]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#B47B14]">{clients.length}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></span>
             </button>
-            {filteredCategories.map((cat) => {
+            {filteredCategories.map((cat: string) => {
               const isSelected = selectedCategory === cat;
               return (
                 <button

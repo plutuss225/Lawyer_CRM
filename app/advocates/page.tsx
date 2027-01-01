@@ -6,17 +6,35 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCRM } from "../context/CRMContext";
 import { useAuthMe } from "../hooks/useAuthMe";
 import { CloseIcon, PlusIcon, SearchIcon } from "../components/Icons";
-import { AlertCircle, CheckCircle2, Loader2, UserPlus } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import {
   ApiEmployeeUser,
   ApiTeam,
+  AssignmentApiRecord,
   createAssignment,
   createTeam,
   deleteTeam,
+  fetchAssignments,
   fetchDesignations,
   fetchTeamById,
   fetchTeamEmployees,
   fetchTeams,
+  fetchTeamStats,
   fetchUsers,
   getStoredAuth,
   getStoredOrganizationId,
@@ -226,7 +244,9 @@ export default function AdvocatesPage() {
   const queryClient = useQueryClient();
   const { cases, setSelectedCase, setIsAddModalOpen } = useCRM();
   const [search, setSearch] = useState("");
-  const [mainTab, setMainTab] = useState<"staff" | "teams">("staff");
+  const [mainTab, setMainTab] = useState<"staff" | "teams" | "assignments">(
+    "staff"
+  );
   const [teams, setTeams] = useState<TeamGroup[]>(INITIAL_TEAMS);
   const [teamStatusFilter, setTeamStatusFilter] = useState<
     "All" | "Active" | "Inactive"
@@ -316,6 +336,21 @@ export default function AdvocatesPage() {
   >(null);
   const [assignToast, setAssignToast] = useState<string | null>(null);
 
+  const [filterAssignOrgId, setFilterAssignOrgId] = useState("");
+  const [filterAssignUserId, setFilterAssignUserId] = useState("");
+  const [filterAssignTeamId, setFilterAssignTeamId] = useState("");
+  const [filterAssignStatus, setFilterAssignStatus] = useState<
+    "" | "active" | "transferred" | "ended"
+  >("");
+
+  useEffect(() => {
+    if (organizationId && !filterAssignOrgId) {
+      setFilterAssignOrgId(organizationId);
+    }
+  }, [organizationId, filterAssignOrgId]);
+
+  const effectiveAssignOrgId = filterAssignOrgId.trim() || organizationId;
+
   const designationsQuery = useQuery({
     queryKey: ["designations", organizationId],
     queryFn: () => fetchDesignations(organizationId),
@@ -344,10 +379,153 @@ export default function AdvocatesPage() {
     retry: false,
   });
 
+  const assignmentsQuery = useQuery({
+    queryKey: [
+      "assignments",
+      effectiveAssignOrgId,
+      filterAssignUserId,
+      filterAssignTeamId,
+      filterAssignStatus,
+    ],
+    queryFn: () =>
+      fetchAssignments({
+        organization_id: effectiveAssignOrgId || undefined,
+        user_id: filterAssignUserId || undefined,
+        team_id: filterAssignTeamId || undefined,
+        status: filterAssignStatus || undefined,
+      }),
+    enabled: Boolean(storedAuth.token),
+    retry: false,
+  });
+
+  const teamStatsQuery = useQuery({
+    queryKey: ["team-stats", organizationId],
+    queryFn: () => fetchTeamStats(organizationId),
+    enabled: Boolean(organizationId && storedAuth.token),
+    retry: false,
+  });
+
+  const teamStatsParsed = useMemo(() => {
+    const res = teamStatsQuery.data;
+    if (!res) return null;
+    const payload = res.data ?? res;
+    const sum = payload.summary ?? payload;
+    const rows =
+      payload.team_wise ?? payload.team_stats ?? payload.teams ?? [];
+
+    const totalTeams = Number(sum.total_teams ?? rows.length);
+    const activeTeams = Number(
+      sum.active_teams ??
+        rows.filter(
+          (r) =>
+            r.status === true ||
+            r.status === 1 ||
+            String(r.status).toLowerCase() === "active"
+        ).length
+    );
+    const inactiveTeams = Number(
+      sum.inactive_teams ?? Math.max(0, totalTeams - activeTeams)
+    );
+    const totalAssignedEmployees = Number(
+      sum.total_assigned_employees ??
+        sum.total_employees ??
+        rows.reduce(
+          (acc, r) => acc + Number(r.employee_count ?? r.total_employees ?? 0),
+          0
+        )
+    );
+
+    return {
+      totalTeams,
+      activeTeams,
+      inactiveTeams,
+      totalAssignedEmployees,
+      rows: rows.map((r, idx) => ({
+        id: String(r.team_id ?? r.id ?? `stat-${idx}`),
+        teamName: r.team_name || r.name || `Team #${idx + 1}`,
+        employeeCount: Number(r.employee_count ?? r.total_employees ?? 0),
+        teamLeaderId: r.team_leader_id ? String(r.team_leader_id) : "—",
+        status:
+          r.status === false ||
+          r.status === 0 ||
+          String(r.status).toLowerCase() === "inactive"
+            ? "Inactive"
+            : "Active",
+      })),
+    };
+  }, [teamStatsQuery.data]);
+
+  const assignmentsList = useMemo(() => {
+    const res = assignmentsQuery.data;
+    if (!res) return [];
+    const rows: AssignmentApiRecord[] = Array.isArray(res)
+      ? res
+      : res.assignments ?? res.records ?? res.data ?? [];
+
+    return rows.map((row, idx) => {
+      const empMatch = (assignEmployeesQuery.data?.employees ?? []).find(
+        (e) => String(e.id) === String(row.user_id)
+      );
+      const teamMatch = (assignTeamsQuery.data?.teams ?? []).find(
+        (t) => String(t.id) === String(row.team_id)
+      );
+      const desigMatch = (designationsQuery.data ?? []).find(
+        (d) => String(d.id) === String(row.designation_id)
+      );
+
+      const formatDateCell = (val?: string | null) => {
+        if (!val) return "—";
+        const d = new Date(val);
+        if (Number.isNaN(d.getTime())) return val;
+        return d.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
+      };
+
+      return {
+        id: String(row.id ?? `assign-${idx}`),
+        employeeName:
+          row.employee_name ||
+          row.full_name ||
+          row.user?.full_name ||
+          row.user?.name ||
+          empMatch?.full_name ||
+          `Employee #${row.user_id ?? idx + 1}`,
+        teamName:
+          row.team_name ||
+          row.team?.team_name ||
+          row.team?.name ||
+          teamMatch?.team_name ||
+          `Team #${row.team_id ?? "—"}`,
+        designationName:
+          row.designation_name ||
+          row.designation ||
+          row.designation_obj?.name ||
+          row.designation_obj?.title ||
+          desigMatch?.designation_name ||
+          desigMatch?.name ||
+          (row.designation_id ? String(row.designation_id) : "—"),
+        effectiveFrom: formatDateCell(row.effective_from),
+        effectiveTo: formatDateCell(row.effective_to),
+        isPrimary: Boolean(row.is_primary),
+        status: (row.status || "active").toLowerCase(),
+      };
+    });
+  }, [
+    assignmentsQuery.data,
+    assignEmployeesQuery.data,
+    assignTeamsQuery.data,
+    designationsQuery.data,
+  ]);
+
   const assignMutation = useMutation({
     mutationFn: createAssignment,
     onSuccess: async (res) => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["team-stats"] }),
         queryClient.invalidateQueries({ queryKey: ["team-employees"] }),
         queryClient.invalidateQueries({ queryKey: ["teams"] }),
         queryClient.invalidateQueries({ queryKey: ["users"] }),
@@ -626,6 +804,7 @@ export default function AdvocatesPage() {
         ...prev,
       ]);
       queryClient.invalidateQueries({ queryKey: ["teams", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["team-stats"] });
       setNewTeamName("");
       setNewTeamDescription("");
       setNewTeamStatus(true);
@@ -745,6 +924,7 @@ export default function AdvocatesPage() {
         setSelectedTeamId(null);
       }
       queryClient.invalidateQueries({ queryKey: ["teams", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["team-stats"] });
       queryClient.removeQueries({ queryKey: ["team", deletedId] });
     },
   });
@@ -761,8 +941,8 @@ export default function AdvocatesPage() {
             ← Back to Dashboard
           </Link>
           <div className="mt-1 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#14243B] text-[#C5A065] border border-[#C5A065]/40 text-lg">
-              👥
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#14243B] text-[#D99B26] border border-[#D99B26]/50 shadow-xs">
+              <Users className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-2xl font-bold text-[#14243B]">
@@ -799,6 +979,17 @@ export default function AdvocatesPage() {
               }`}
             >
               Teams ({activeSourceTeams.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMainTab("assignments")}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                mainTab === "assignments"
+                  ? "bg-[#14243B] text-white shadow-xs"
+                  : "text-slate-600 hover:text-[#14243B]"
+              }`}
+            >
+              Employee Assignments ({assignmentsList.length})
             </button>
           </div>
 
@@ -840,6 +1031,157 @@ export default function AdvocatesPage() {
 
       {mainTab === "teams" ? (
         <div className="space-y-5">
+          {/* Team Statistics (GET /api/teams/stats) */}
+          {teamStatsQuery.isLoading ? (
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/80 py-6 text-xs font-medium text-[#14243B]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#B47B14]" />
+              <span>Loading team statistics...</span>
+            </div>
+          ) : teamStatsQuery.isError ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span>
+                {teamStatsQuery.error instanceof Error
+                  ? teamStatsQuery.error.message
+                  : "Failed to load team statistics."}
+              </span>
+            </div>
+          ) : teamStatsParsed ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Total Teams
+                  </div>
+                  <div className="mt-1.5 text-2xl font-bold text-[#14243B]">
+                    {teamStatsParsed.totalTeams}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Active Teams
+                  </div>
+                  <div className="mt-1.5 text-2xl font-bold text-emerald-600">
+                    {teamStatsParsed.activeTeams}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Inactive Teams
+                  </div>
+                  <div className="mt-1.5 text-2xl font-bold text-slate-500">
+                    {teamStatsParsed.inactiveTeams}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Total Assigned Employees
+                  </div>
+                  <div className="mt-1.5 text-2xl font-bold text-[#B47B14]">
+                    {teamStatsParsed.totalAssignedEmployees}
+                  </div>
+                </div>
+              </div>
+
+              {/* Team-Wise Employee Count Bar Chart */}
+              {teamStatsParsed.rows.length > 0 && (
+                <div className="rounded-2xl border border-slate-200 bg-white/80 p-5 shadow-xs">
+                  <h3 className="mb-4 text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                    Team-Wise Employee Comparison
+                  </h3>
+                  <div className="h-60 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={teamStatsParsed.rows}
+                        margin={{ top: 8, right: 16, left: -12, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="#EFE9DA" />
+                        <XAxis
+                          dataKey="teamName"
+                          tick={{ fontSize: 11, fill: "#14243B" }}
+                          axisLine={{ stroke: "#E6DFCE" }}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fontSize: 11, fill: "#5C667A" }}
+                          axisLine={{ stroke: "#E6DFCE" }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            borderRadius: "12px",
+                            borderColor: "#E6DFCE",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Bar
+                          dataKey="employeeCount"
+                          name="Employees"
+                          fill="#B47B14"
+                          radius={[8, 8, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/80 shadow-xs">
+                <div className="border-b border-slate-200 bg-[#FAF7F0]/80 px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                  Team-Wise Employee Table
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                        <th className="px-5 py-3">Team Name</th>
+                        <th className="px-4 py-3">Employee Count</th>
+                        <th className="px-4 py-3">Team Leader ID</th>
+                        <th className="px-5 py-3">Team Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {teamStatsParsed.rows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="px-5 py-6 text-center text-slate-500"
+                          >
+                            No team statistics available.
+                          </td>
+                        </tr>
+                      ) : (
+                        teamStatsParsed.rows.map((row) => (
+                          <tr key={row.id} className="hover:bg-[#FAF7F0]/50">
+                            <td className="px-5 py-3 font-semibold text-[#14243B]">
+                              {row.teamName}
+                            </td>
+                            <td className="px-4 py-3 font-bold text-[#14243B]">
+                              {row.employeeCount}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
+                              {row.teamLeaderId}
+                            </td>
+                            <td className="px-5 py-3">
+                              <span
+                                className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                                  row.status === "Active"
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                    : "border-slate-200 bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {row.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
           {/* Teams Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/75 backdrop-blur-md p-3 shadow-xs">
             <div className="relative flex-1 min-w-[220px] max-w-md">
@@ -999,6 +1341,176 @@ export default function AdvocatesPage() {
               </div>
             )}
           </div>
+        </div>
+      ) : mainTab === "assignments" ? (
+        <div className="space-y-5">
+          {/* Assignments Filter Bar */}
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white/75 backdrop-blur-md p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Organization ID
+              </label>
+              <input
+                type="text"
+                value={filterAssignOrgId}
+                onChange={(e) => setFilterAssignOrgId(e.target.value)}
+                placeholder="Organization ID"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#14243B] outline-none focus:border-[#CA8E1F]"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Employee
+              </label>
+              <select
+                value={filterAssignUserId}
+                onChange={(e) => setFilterAssignUserId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#14243B] outline-none focus:border-[#CA8E1F]"
+              >
+                <option value="">All Employees</option>
+                {(assignEmployeesQuery.data?.employees ?? []).map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Team
+              </label>
+              <select
+                value={filterAssignTeamId}
+                onChange={(e) => setFilterAssignTeamId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#14243B] outline-none focus:border-[#CA8E1F]"
+              >
+                <option value="">All Teams</option>
+                {(assignTeamsQuery.data?.teams ?? []).map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.team_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Status
+              </label>
+              <select
+                value={filterAssignStatus}
+                onChange={(e) =>
+                  setFilterAssignStatus(
+                    e.target.value as "" | "active" | "transferred" | "ended"
+                  )
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#14243B] outline-none focus:border-[#CA8E1F]"
+              >
+                <option value="">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="transferred">Transferred</option>
+                <option value="ended">Ended</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Loading & Error States */}
+          {assignmentsQuery.isLoading && (
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/80 py-12 text-sm font-medium text-[#14243B]">
+              <Loader2 className="h-5 w-5 animate-spin text-[#B47B14]" />
+              <span>Loading employee assignments...</span>
+            </div>
+          )}
+
+          {assignmentsQuery.isError && (
+            <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-medium text-rose-700">
+              <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
+              <span>
+                {assignmentsQuery.error instanceof Error
+                  ? assignmentsQuery.error.message
+                  : "Failed to load employee assignments."}
+              </span>
+            </div>
+          )}
+
+          {/* Assignments Table */}
+          {!assignmentsQuery.isLoading && !assignmentsQuery.isError && (
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/85 backdrop-blur-md shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-[#FAF7F0]/80 text-[11px] font-bold uppercase tracking-wider text-[#14243B]">
+                      <th className="px-5 py-3.5">Employee Name</th>
+                      <th className="px-4 py-3.5">Team</th>
+                      <th className="px-4 py-3.5">Designation</th>
+                      <th className="px-4 py-3.5">Effective From</th>
+                      <th className="px-4 py-3.5">Effective To</th>
+                      <th className="px-4 py-3.5">Primary Assignment</th>
+                      <th className="px-5 py-3.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {assignmentsList.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={7}
+                          className="px-5 py-12 text-center text-sm text-slate-500"
+                        >
+                          No employee assignments found.
+                        </td>
+                      </tr>
+                    ) : (
+                      assignmentsList.map((a) => (
+                        <tr key={a.id} className="hover:bg-[#FAF7F0]/50">
+                          <td className="px-5 py-3.5 font-semibold text-[#14243B]">
+                            {a.employeeName}
+                          </td>
+                          <td className="px-4 py-3.5 text-xs font-medium text-slate-700">
+                            {a.teamName}
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-slate-600">
+                            {a.designationName}
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-slate-600">
+                            {a.effectiveFrom}
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-slate-600">
+                            {a.effectiveTo}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                a.isPrimary
+                                  ? "border-amber-200 bg-amber-50 text-[#B47B14]"
+                                  : "border-slate-200 bg-slate-50 text-slate-600"
+                              }`}
+                            >
+                              {a.isPrimary ? "Primary" : "Secondary"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                                a.status === "active"
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                  : a.status === "transferred"
+                                  ? "border-blue-200 bg-blue-50 text-blue-700"
+                                  : "border-rose-200 bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              {a.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <>

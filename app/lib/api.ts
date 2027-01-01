@@ -1444,6 +1444,104 @@ export async function createAssignment(
   });
 }
 
+export interface AssignmentApiRecord {
+  id?: string | number;
+  organization_id?: string | number;
+  user_id?: string | number;
+  employee_name?: string;
+  full_name?: string;
+  team_id?: string | number;
+  team_name?: string;
+  designation_id?: string | number;
+  designation_name?: string;
+  designation?: string;
+  effective_from?: string | null;
+  effective_to?: string | null;
+  is_primary?: boolean | number;
+  status?: string;
+  user?: { id?: string | number; full_name?: string; name?: string };
+  team?: { id?: string | number; team_name?: string; name?: string };
+  designation_obj?: { id?: string | number; name?: string; title?: string };
+}
+
+export interface FetchAssignmentsResponse {
+  status?: string;
+  assignments?: AssignmentApiRecord[];
+  records?: AssignmentApiRecord[];
+  data?: AssignmentApiRecord[];
+}
+
+export async function fetchAssignments(params: {
+  organization_id?: string;
+  user_id?: string;
+  team_id?: string;
+  status?: string;
+}): Promise<FetchAssignmentsResponse | AssignmentApiRecord[]> {
+  const qs = new URLSearchParams();
+  if (params.organization_id) qs.set("organization_id", params.organization_id);
+  if (params.user_id) qs.set("user_id", params.user_id);
+  if (params.team_id) qs.set("team_id", params.team_id);
+  if (params.status) qs.set("status", params.status);
+  const queryStr = qs.toString();
+
+  return apiFetch<FetchAssignmentsResponse | AssignmentApiRecord[]>(
+    `/api/assignments${queryStr ? `?${queryStr}` : ""}`,
+    { method: "GET" }
+  );
+}
+
+export interface TeamStatItem {
+  id?: string | number;
+  team_id?: string | number;
+  team_name?: string;
+  name?: string;
+  employee_count?: number;
+  total_employees?: number;
+  team_leader_id?: string | number | null;
+  status?: boolean | number | string;
+}
+
+export interface TeamStatsSummary {
+  total_teams?: number;
+  active_teams?: number;
+  inactive_teams?: number;
+  total_assigned_employees?: number;
+  total_employees?: number;
+}
+
+export interface TeamStatsResponse {
+  status?: string;
+  summary?: TeamStatsSummary;
+  team_wise?: TeamStatItem[];
+  total_teams?: number;
+  active_teams?: number;
+  inactive_teams?: number;
+  total_employees?: number;
+  total_assigned_employees?: number;
+  team_stats?: TeamStatItem[];
+  teams?: TeamStatItem[];
+  data?: {
+    summary?: TeamStatsSummary;
+    team_wise?: TeamStatItem[];
+    total_teams?: number;
+    active_teams?: number;
+    inactive_teams?: number;
+    total_employees?: number;
+    total_assigned_employees?: number;
+    team_stats?: TeamStatItem[];
+    teams?: TeamStatItem[];
+  };
+}
+
+export async function fetchTeamStats(
+  organizationId: string
+): Promise<TeamStatsResponse> {
+  return apiFetch<TeamStatsResponse>(
+    `/api/teams/stats?organization_id=${encodeURIComponent(organizationId)}`,
+    { method: "GET" }
+  );
+}
+
 export interface AdminLeaveApiRecord {
   id?: string | number;
   user_id?: string | number;
