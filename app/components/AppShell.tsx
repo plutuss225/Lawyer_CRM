@@ -26,6 +26,7 @@ import {
   CalendarOff,
   UserCheck,
   ReceiptIndianRupee,
+  Clock,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -61,16 +62,26 @@ const NAV_ITEMS = [
   { href: "/workflow", label: "Workflow Engine", icon: GitBranch },
   { href: "/advocates", label: "Teams & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
-  { href: "/field-locations", label: "Field Locations", icon: MapPin },
-  { href: "/regularization", label: "Regularization", icon: ClipboardCheck },
-  { href: "/leave-management", label: "Leave Management", icon: CalendarOff },
-  { href: "/holidays-shifts", label: "Holidays & Shifts", icon: Calendar },
   { href: "/approvals", label: "Approvals", icon: CheckCircle2 },
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/documents", label: "Documents", icon: DocumentsIcon },
   { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
   { href: "/office-settings", label: "Office Settings", icon: Settings },
 ];
+
+const ATTENDANCE_SIDEBAR_ITEMS: Array<{
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  href: string;
+}> = [
+  { label: "Attendance", icon: Calendar, href: "/attendance" },
+  { label: "Leave Management", icon: CalendarOff, href: "/leave-management" },
+  { label: "Regularization", icon: ClipboardCheck, href: "/regularization" },
+  { label: "Field Locations", icon: MapPin, href: "/field-locations" },
+  { label: "Holidays & Shifts", icon: Clock, href: "/holidays-shifts" },
+];
+
+const ATTENDANCE_PATHS = ATTENDANCE_SIDEBAR_ITEMS.map((item) => item.href);
 
 const SERVICES_ITEMS: Array<{
   label: string;
@@ -124,6 +135,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
   const { currentEmployee } = useMember();
+  const isAttendanceSection = ATTENDANCE_PATHS.some(
+    (p) => pathname === p || pathname?.startsWith(`${p}/`)
+  );
+  const sidebarItems = isAttendanceSection
+    ? ATTENDANCE_SIDEBAR_ITEMS
+    : SERVICES_ITEMS;
   const { adminUser, isLoading: authLoading } = useAuthMe();
   const displayUserName = authLoading
     ? "Loading..."
@@ -249,7 +266,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         >
           {servicesOpen && (
             <span className="text-xs font-bold tracking-wide uppercase">
-              Services
+              {isAttendanceSection ? "Attendance" : "Services"}
             </span>
           )}
           {servicesOpen ? (
@@ -260,16 +277,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </button>
 
         <div className="flex w-full flex-col gap-1">
-          {SERVICES_ITEMS.map((service) => {
+          {sidebarItems.map((service) => {
             const Icon = service.icon;
             const isSelected = service.href
               ? pathname === service.href
               : activeService === service.label;
-            const itemClassName = `flex items-center rounded-xl py-2 text-left text-xs font-semibold transition ${servicesOpen ? "w-full gap-2.5 px-3" : "mx-auto w-9 justify-center"
-              } ${isSelected
+            const itemClassName = `group flex items-center rounded-xl py-2 text-left text-xs font-semibold transition-all duration-200 ${
+              servicesOpen
+                ? "w-full gap-2.5 px-3"
+                : "ml-1.5 w-9 justify-start px-2.5 hover:w-max hover:bg-gradient-to-r hover:from-[#B47B14] hover:to-[#D99B26] hover:px-3 hover:shadow-lg"
+            } ${
+              isSelected
                 ? "bg-white/25 text-white shadow-xs"
                 : "text-white/85 hover:bg-white/15 hover:text-white"
-              }`;
+            }`;
+
+            const labelNode = servicesOpen ? (
+              <span className="truncate">{service.label}</span>
+            ) : (
+              <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[200px] group-hover:opacity-100">
+                {service.label}
+              </span>
+            );
 
             if (service.href) {
               return (
@@ -284,9 +313,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   className={itemClassName}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  {servicesOpen && (
-                    <span className="truncate">{service.label}</span>
-                  )}
+                  {labelNode}
                 </Link>
               );
             }
@@ -303,9 +330,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 className={itemClassName}
               >
                 <Icon className="h-5.5 w-5.5 shrink-0" />
-                {servicesOpen && (
-                  <span className="truncate">{service.label}</span>
-                )}
+                {labelNode}
               </button>
             );
           })}
@@ -345,6 +370,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               const isActive =
                 item.href === "/"
                   ? pathname === "/"
+                  : item.href === "/attendance"
+                  ? isAttendanceSection
                   : pathname === item.href ||
                   pathname.startsWith(`${item.href}/`);
               return (

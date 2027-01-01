@@ -4,17 +4,22 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCRM } from "../context/CRMContext";
+import { useAuthMe } from "../hooks/useAuthMe";
 import { CloseIcon, PlusIcon, SearchIcon } from "../components/Icons";
+import { AlertCircle, CheckCircle2, Loader2, UserPlus } from "lucide-react";
 import {
   ApiEmployeeUser,
   ApiTeam,
+  createAssignment,
   createTeam,
   deleteTeam,
+  fetchDesignations,
   fetchTeamById,
   fetchTeamEmployees,
   fetchTeams,
   fetchUsers,
   getStoredAuth,
+  getStoredOrganizationId,
   updateTeam,
 } from "../lib/api";
 
@@ -289,10 +294,129 @@ export default function AdvocatesPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  const { adminUser } = useAuthMe();
   const storedAuth = getStoredAuth();
   const organizationId =
-    storedAuth.user?.organization_id ||
-    "6ef45d44-69e8-407a-ac12-723a7dfaaf29";
+    getStoredOrganizationId() ||
+    (adminUser?.organization_id ? String(adminUser.organization_id) : "") ||
+    (storedAuth.user?.organization_id
+      ? String(storedAuth.user.organization_id)
+      : "");
+
+  const [isAssignOpen, setIsAssignOpen] = useState(false);
+  const [assignUserId, setAssignUserId] = useState("");
+  const [assignTeamId, setAssignTeamId] = useState("");
+  const [assignDesignationId, setAssignDesignationId] = useState("");
+  const [assignEffectiveFrom, setAssignEffectiveFrom] = useState("");
+  const [assignEffectiveTo, setAssignEffectiveTo] = useState("");
+  const [assignIsPrimary, setAssignIsPrimary] = useState(true);
+  const [assignStatus, setAssignStatus] = useState("active");
+  const [assignValidationError, setAssignValidationError] = useState<
+    string | null
+  >(null);
+  const [assignToast, setAssignToast] = useState<string | null>(null);
+
+  const designationsQuery = useQuery({
+    queryKey: ["designations", organizationId],
+    queryFn: () => fetchDesignations(organizationId),
+    enabled: Boolean(organizationId),
+    retry: false,
+  });
+
+  const assignEmployeesQuery = useQuery({
+    queryKey: ["users", "assignment-options", organizationId],
+    queryFn: () =>
+      fetchUsers({
+        organization_id: organizationId,
+        limit: 100,
+      }),
+    enabled: Boolean(organizationId),
+    retry: false,
+  });
+
+  const assignTeamsQuery = useQuery({
+    queryKey: ["teams", "assignment-options", organizationId],
+    queryFn: () =>
+      fetchTeams({
+        organization_id: organizationId,
+      }),
+    enabled: Boolean(organizationId),
+    retry: false,
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: createAssignment,
+    onSuccess: async (res) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["team-employees"] }),
+        queryClient.invalidateQueries({ queryKey: ["teams"] }),
+        queryClient.invalidateQueries({ queryKey: ["users"] }),
+      ]);
+      setIsAssignOpen(false);
+      setAssignValidationError(null);
+      setAssignToast(res?.message || "Employee assigned successfully.");
+      setTimeout(() => setAssignToast(null), 3200);
+    },
+  });
+
+  const handleOpenAssignModal = () => {
+    setAssignUserId("");
+    setAssignTeamId("");
+    setAssignDesignationId("");
+    setAssignEffectiveFrom(new Date().toISOString().split("T")[0]);
+    setAssignEffectiveTo("");
+    setAssignIsPrimary(true);
+    setAssignStatus("active");
+    setAssignValidationError(null);
+    assignMutation.reset();
+    setIsAssignOpen(true);
+  };
+
+  const handleSubmitAssignment = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAssignValidationError(null);
+    assignMutation.reset();
+
+    if (!organizationId || organizationId === "string") {
+      setAssignValidationError(
+        "Valid Organization ID not found for the logged-in admin."
+      );
+      return;
+    }
+    if (!assignUserId || assignUserId === "string") {
+      setAssignValidationError("Please select a valid employee.");
+      return;
+    }
+    if (!assignTeamId || assignTeamId === "string") {
+      setAssignValidationError("Please select a valid team.");
+      return;
+    }
+    if (!assignDesignationId || assignDesignationId === "string") {
+      setAssignValidationError("Please select a valid designation.");
+      return;
+    }
+    if (!assignEffectiveFrom) {
+      setAssignValidationError("Effective From date is required.");
+      return;
+    }
+    if (assignEffectiveTo && assignEffectiveTo < assignEffectiveFrom) {
+      setAssignValidationError(
+        "Effective To date cannot be earlier than Effective From."
+      );
+      return;
+    }
+
+    assignMutation.mutate({
+      organization_id: organizationId,
+      user_id: assignUserId,
+      team_id: assignTeamId,
+      designation_id: assignDesignationId,
+      effective_from: assignEffectiveFrom,
+      effective_to: assignEffectiveTo || null,
+      is_primary: assignIsPrimary,
+      status: assignStatus,
+    });
+  };
 
   const usersQuery = useQuery({
     queryKey: [
@@ -677,6 +801,15 @@ export default function AdvocatesPage() {
               Teams ({activeSourceTeams.length})
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleOpenAssignModal}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CB8F1F]/60 bg-white px-4 py-2 text-sm font-semibold text-[#14243B] shadow-xs hover:bg-[#FAF7F0] transition"
+          >
+            <UserPlus className="w-4 h-4 text-[#B47B14]" />
+            <span>Assign Employee</span>
+          </button>
 
           {mainTab === "staff" ? (
             <button
@@ -1874,6 +2007,231 @@ export default function AdvocatesPage() {
               </div>
             )
           }
+
+      {assignToast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-[#D99B26]/40 bg-[#14243B] px-4 py-3 text-xs font-semibold text-white shadow-xl">
+          <CheckCircle2 className="h-4 w-4 text-[#D99B26]" />
+          <span>{assignToast}</span>
+        </div>
+      )}
+
+      {/* Assign Employee Modal */}
+      {isAssignOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243B]/20 p-4 backdrop-blur-xs"
+          onClick={() => setIsAssignOpen(false)}
+        >
+          <form
+            onSubmit={handleSubmitAssignment}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-[#E6DFCE] bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#EFE9DA] pb-3.5">
+              <div>
+                <h2 className="text-lg font-bold text-[#14243B]">
+                  Assign Employee
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Assign an employee to a team and designation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAssignOpen(false)}
+                aria-label="Close assign employee modal"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-[#FAF7F0] hover:text-[#14243B]"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Employee Dropdown */}
+            <div>
+              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                Employee <span className="text-rose-500">*</span>
+              </label>
+              <select
+                required
+                value={assignUserId}
+                onChange={(e) => setAssignUserId(e.target.value)}
+                className="w-full rounded-xl border border-[#E2D9C5] bg-white px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none"
+              >
+                <option value="">
+                  {assignEmployeesQuery.isLoading
+                    ? "Loading employees..."
+                    : "Select an employee"}
+                </option>
+                {(assignEmployeesQuery.data?.employees ?? []).map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.full_name} ({emp.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Team Dropdown */}
+            <div>
+              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                Team <span className="text-rose-500">*</span>
+              </label>
+              <select
+                required
+                value={assignTeamId}
+                onChange={(e) => setAssignTeamId(e.target.value)}
+                className="w-full rounded-xl border border-[#E2D9C5] bg-white px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none"
+              >
+                <option value="">
+                  {assignTeamsQuery.isLoading
+                    ? "Loading teams..."
+                    : "Select a team"}
+                </option>
+                {(assignTeamsQuery.data?.teams ?? []).map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.team_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Designation Dropdown or ID Input */}
+            <div>
+              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                Designation <span className="text-rose-500">*</span>
+              </label>
+              {(designationsQuery.data?.length ?? 0) > 0 ? (
+                <select
+                  required
+                  value={assignDesignationId}
+                  onChange={(e) => setAssignDesignationId(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2D9C5] bg-white px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none"
+                >
+                  <option value="">Select a designation</option>
+                  {(designationsQuery.data ?? []).map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.designation_name || d.name || d.title || d.id}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  value={assignDesignationId}
+                  onChange={(e) => setAssignDesignationId(e.target.value)}
+                  placeholder={
+                    designationsQuery.isLoading
+                      ? "Loading designations..."
+                      : "Enter Designation ID"
+                  }
+                  className="w-full rounded-xl border border-[#E2D9C5] bg-white px-3.5 py-2.5 text-sm text-[#14243B] placeholder:text-slate-400 focus:border-[#B47B14] focus:outline-none"
+                />
+              )}
+            </div>
+
+            {/* Effective From & Effective To */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                  Effective From <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={assignEffectiveFrom}
+                  onChange={(e) => setAssignEffectiveFrom(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2D9C5] bg-white px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                  Effective To
+                </label>
+                <input
+                  type="date"
+                  value={assignEffectiveTo}
+                  min={assignEffectiveFrom || undefined}
+                  onChange={(e) => setAssignEffectiveTo(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2D9C5] bg-white px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Status & Primary Assignment */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                  Status
+                </label>
+                <select
+                  value={assignStatus}
+                  onChange={(e) => setAssignStatus(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2D9C5] bg-white px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none"
+                >
+                  <option value="active">Active</option>
+                  <option value="transferred">Transferred</option>
+                  <option value="ended">Ended</option>
+                </select>
+              </div>
+
+              <div className="flex items-end">
+                <label className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#E2D9C5] bg-[#FAF7F0]/70 px-3.5 py-2.5 text-xs font-semibold text-[#14243B]">
+                  <span>Primary Assignment</span>
+                  <input
+                    type="checkbox"
+                    checked={assignIsPrimary}
+                    onChange={(e) => setAssignIsPrimary(e.target.checked)}
+                    className="h-4 w-4 rounded border-[#D8CEB8] accent-[#B47B14]"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {(assignValidationError ||
+              assignMutation.isError ||
+              assignEmployeesQuery.isError ||
+              assignTeamsQuery.isError ||
+              designationsQuery.isError) && (
+              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                <span>
+                  {assignValidationError ||
+                    (assignMutation.error instanceof Error
+                      ? assignMutation.error.message
+                      : assignEmployeesQuery.error instanceof Error
+                      ? assignEmployeesQuery.error.message
+                      : assignTeamsQuery.error instanceof Error
+                      ? assignTeamsQuery.error.message
+                      : designationsQuery.error instanceof Error
+                      ? designationsQuery.error.message
+                      : "Failed to process assignment.")}
+                </span>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2.5 border-t border-[#EFE9DA] pt-4">
+              <button
+                type="button"
+                onClick={() => setIsAssignOpen(false)}
+                className="rounded-xl border border-[#D8CEB8] bg-white px-4 py-2 text-sm font-semibold text-[#14243B] hover:bg-[#FAF7F0]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={assignMutation.isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-60"
+              >
+                {assignMutation.isPending && (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                )}
+                <span>
+                  {assignMutation.isPending ? "Assigning..." : "Assign Employee"}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
       );
 }

@@ -1378,6 +1378,72 @@ export async function fetchEmployeeLeaves(): Promise<
   return apiFetch("/api/leaves/my", { method: "GET" });
 }
 
+export interface ApiDesignation {
+  id: string;
+  name?: string;
+  designation_name?: string;
+  title?: string;
+  organization_id?: string;
+}
+
+export async function fetchDesignations(
+  organizationId?: string
+): Promise<ApiDesignation[]> {
+  const qs = organizationId
+    ? `?organization_id=${encodeURIComponent(organizationId)}`
+    : "";
+  const candidates = [
+    `/api/designations${qs}`,
+    `/api/roles${qs}`,
+    `/api/teams/designations${qs}`,
+  ];
+
+  for (const endpoint of candidates) {
+    try {
+      const res = await apiFetch<
+        | ApiDesignation[]
+        | {
+            designations?: ApiDesignation[];
+            roles?: ApiDesignation[];
+            records?: ApiDesignation[];
+            data?: ApiDesignation[];
+          }
+      >(endpoint, { method: "GET" });
+
+      if (Array.isArray(res)) return res;
+      return res.designations ?? res.roles ?? res.records ?? res.data ?? [];
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : "";
+      if (msg.includes("route not found") || msg.includes("404")) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  return [];
+}
+
+export interface CreateAssignmentPayload {
+  organization_id: string;
+  user_id: string;
+  team_id: string;
+  designation_id: string;
+  effective_from: string;
+  effective_to: string | null;
+  is_primary: boolean;
+  status: string;
+}
+
+export async function createAssignment(
+  payload: CreateAssignmentPayload
+): Promise<{ status?: string; message?: string; data?: unknown }> {
+  return apiFetch("/api/assignments", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export interface AdminLeaveApiRecord {
   id?: string | number;
   user_id?: string | number;
