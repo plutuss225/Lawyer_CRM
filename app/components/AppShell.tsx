@@ -58,15 +58,12 @@ const NAV_ITEMS = [
   { href: "/clients", label: "Clients", icon: ClientsIcon },
   { href: "/cases", label: "Cases", icon: CasesIcon },
   { href: "/hearings", label: "Hearings & Calendar", icon: CalendarIcon },
-  { href: "/roles-permissions", label: "Roles & Permissions", icon: ShieldCheck },
-  { href: "/workflow", label: "Workflow Engine", icon: GitBranch },
   { href: "/advocates", label: "Teams & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
   { href: "/approvals", label: "Approvals", icon: CheckCircle2 },
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/documents", label: "Documents", icon: DocumentsIcon },
-  { href: "/acts", label: "Acts & Sections", icon: ActsIcon },
-  { href: "/office-settings", label: "Office Settings", icon: Settings },
+  { href: "/office-settings", label: "Setting", icon: Settings },
 ];
 
 const ATTENDANCE_SIDEBAR_ITEMS: Array<{
@@ -82,6 +79,19 @@ const ATTENDANCE_SIDEBAR_ITEMS: Array<{
 ];
 
 const ATTENDANCE_PATHS = ATTENDANCE_SIDEBAR_ITEMS.map((item) => item.href);
+
+const SETTINGS_SIDEBAR_ITEMS: Array<{
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  href: string;
+}> = [
+  { label: "Office Settings", icon: Settings, href: "/office-settings" },
+  { label: "Roles & Permissions", icon: ShieldCheck, href: "/roles-permissions" },
+  { label: "Workflow", icon: GitBranch, href: "/workflow" },
+  { label: "Acts & Sections", icon: ActsIcon, href: "/acts" },
+];
+
+const SETTINGS_PATHS = SETTINGS_SIDEBAR_ITEMS.map((item) => item.href);
 
 const SERVICES_ITEMS: Array<{
   label: string;
@@ -138,9 +148,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isAttendanceSection = ATTENDANCE_PATHS.some(
     (p) => pathname === p || pathname?.startsWith(`${p}/`)
   );
+  const isSettingsSection = SETTINGS_PATHS.some(
+    (p) => pathname === p || pathname?.startsWith(`${p}/`)
+  );
   const sidebarItems = isAttendanceSection
     ? ATTENDANCE_SIDEBAR_ITEMS
-    : SERVICES_ITEMS;
+    : isSettingsSection
+      ? SETTINGS_SIDEBAR_ITEMS
+      : SERVICES_ITEMS;
   const { adminUser, isLoading: authLoading } = useAuthMe();
   const displayUserName = authLoading
     ? "Loading..."
@@ -160,7 +175,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     "Clients",
     "Cases",
     "Documents",
-    "Acts & Sections",
   ];
   const visibleNavItems = !currentEmployee.isAdmin
     ? NAV_ITEMS.filter((item) => employeeNavLabels.includes(item.label)).map(
@@ -266,7 +280,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         >
           {servicesOpen && (
             <span className="text-xs font-bold tracking-wide uppercase">
-              {isAttendanceSection ? "Attendance" : "Services"}
+              {isAttendanceSection
+                ? "Attendance"
+                : isSettingsSection
+                  ? "Setting"
+                  : "Services"}
             </span>
           )}
           {servicesOpen ? (
@@ -372,6 +390,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   ? pathname === "/"
                   : item.href === "/attendance"
                   ? isAttendanceSection
+                  : item.href === "/office-settings"
+                  ? isSettingsSection
                   : pathname === item.href ||
                   pathname.startsWith(`${item.href}/`);
               return (
