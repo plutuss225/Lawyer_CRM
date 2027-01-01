@@ -16,7 +16,11 @@ import {
   ExternalLink,
   Upload,
   Edit3,
+  Navigation,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
+import { useFieldLocation } from "../hooks/useFieldLocation";
 
 type VisitType = "Scheduled" | "Direct";
 type ApprovalStatus = "Draft" | "Pending Approval" | "Approved";
@@ -145,6 +149,16 @@ const TIME_SLOTS = ["9 AM", "10 AM", "11 AM", "12 PM", "1 PM", "2 PM"];
 
 export default function VisitsPage() {
   const [visits, setVisits] = useState<VisitRecord[]>(INITIAL_VISITS);
+  const {
+    sendLiveLocation,
+    isLocating,
+    isSending,
+    isBusy: locationBusy,
+    isSuccess: locationSaved,
+    lastLocation,
+    lastResponse: locationResponse,
+    error: locationError,
+  } = useFieldLocation();
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const [calendarRange, setCalendarRange] = useState<CalendarRange>("Week");
   const [typeFilter, setTypeFilter] = useState<
@@ -312,15 +326,55 @@ export default function VisitsPage() {
             submit to Admin for approval
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#CA8E1F] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#B47B14]"
-        >
-          <Plus className="h-4 w-4" />
-          Log / Schedule Visit
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={locationBusy}
+            onClick={() => sendLiveLocation("Client visit field location")}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#D99B26]/60 bg-white/80 px-4 py-2.5 text-sm font-semibold text-[#14243B] shadow-xs transition hover:border-[#CA8E1F] hover:bg-[#FAF7F0] disabled:opacity-60"
+          >
+            {locationBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin text-[#B47B14]" />
+            ) : (
+              <Navigation className="h-4 w-4 text-[#B47B14]" />
+            )}
+            <span>
+              {isLocating
+                ? "Getting GPS..."
+                : isSending
+                ? "Logging Location..."
+                : "Log Live Location"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#CA8E1F] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#B47B14]"
+          >
+            <Plus className="h-4 w-4" />
+            Log / Schedule Visit
+          </button>
+        </div>
       </div>
+
+      {locationError && (
+        <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 shadow-xs">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+          <span>{locationError}</span>
+        </div>
+      )}
+
+      {locationSaved && lastLocation && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-xs">
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            {locationResponse?.message || "Field location logged successfully."}
+          </span>
+          <span className="font-mono text-xs text-emerald-700">
+            {lastLocation.latitude}, {lastLocation.longitude} ({lastLocation.timestamp})
+          </span>
+        </div>
+      )}
 
       {/* 4 KPI Stats Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

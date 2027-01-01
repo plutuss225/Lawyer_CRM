@@ -61,6 +61,7 @@ const NAV_ITEMS = [
   { href: "/workflow", label: "Workflow Engine", icon: GitBranch },
   { href: "/advocates", label: "Advocates & Staff", icon: AdvocatesIcon },
   { href: "/attendance", label: "Attendance", icon: CalendarIcon },
+  { href: "/field-locations", label: "Field Locations", icon: MapPin },
   { href: "/regularization", label: "Regularization", icon: ClipboardCheck },
   { href: "/leave-management", label: "Leave Management", icon: CalendarOff },
   { href: "/holidays-shifts", label: "Holidays & Shifts", icon: Calendar },

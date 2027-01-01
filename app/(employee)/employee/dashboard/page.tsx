@@ -14,9 +14,12 @@ import {
   BarChart2,
   Scale,
   Loader2,
+  Navigation,
+  AlertCircle,
 } from "lucide-react";
 import { useAuthMe } from "@/app/hooks/useAuthMe";
 import { useAttendanceCalendar } from "@/app/hooks/useAttendanceCalendar";
+import { useFieldLocation } from "@/app/hooks/useFieldLocation";
 
 export default function EmployeeDashboardPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(true);
@@ -24,6 +27,16 @@ export default function EmployeeDashboardPage() {
   const { adminUser } = useAuthMe();
   const { summary: apiSummary, isLoading: summaryLoading } =
     useAttendanceCalendar(12, 2026);
+  const {
+    sendLiveLocation,
+    isLocating,
+    isSending,
+    isBusy: locationBusy,
+    isSuccess: locationSaved,
+    lastLocation,
+    lastResponse: locationResponse,
+    error: locationError,
+  } = useFieldLocation();
 
   const summary = apiSummary ?? {
     present: 26,
@@ -119,23 +132,64 @@ export default function EmployeeDashboardPage() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={handleToggleStatus}
-            className="relative z-10 flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-[#14243B] shadow-sm transition hover:bg-[#FAF7F0] active:scale-[0.99]"
-          >
-            {isLoggedIn ? (
-              <>
-                <LogOut className="h-4 w-4" />
-                <span>Logout</span>
-              </>
-            ) : (
-              <>
-                <LogIn className="h-4 w-4" />
-                <span>Login</span>
-              </>
+          <div className="relative z-10 space-y-2.5">
+            <button
+              type="button"
+              onClick={handleToggleStatus}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-[#14243B] shadow-sm transition hover:bg-[#FAF7F0] active:scale-[0.99]"
+            >
+              {isLoggedIn ? (
+                <>
+                  <LogOut className="h-4 w-4" />
+                  <span>Logout</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-4 w-4" />
+                  <span>Login</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={locationBusy}
+              onClick={() => sendLiveLocation("Field Executive live check-in")}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 py-2.5 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/20 active:scale-[0.99] disabled:opacity-60"
+            >
+              {locationBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D99B26]" />
+              ) : (
+                <Navigation className="h-3.5 w-3.5 text-[#D99B26]" />
+              )}
+              <span>
+                {isLocating
+                  ? "Getting GPS..."
+                  : isSending
+                  ? "Logging Location..."
+                  : "Share Live Field Location"}
+              </span>
+            </button>
+
+            {locationError && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-400/40 bg-rose-500/20 px-3 py-2 text-[11px] text-rose-100">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-300" />
+                <span>{locationError}</span>
+              </div>
             )}
-          </button>
+
+            {locationSaved && lastLocation && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-100">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                  {locationResponse?.message || "Location logged"}
+                </span>
+                <span className="font-mono text-[10px] text-emerald-200">
+                  {lastLocation.latitude}, {lastLocation.longitude}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right Column: Overview + My Summary + Time Summary */}

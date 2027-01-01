@@ -262,3 +262,147 @@ export async function fetchAttendanceCalendar(
     { method: "GET" }
   );
 }
+
+export interface AdminAttendanceApiRecord {
+  id?: string | number;
+  user_id?: string | number;
+  employee_id?: string | number;
+  name?: string;
+  full_name?: string;
+  employee_name?: string;
+  email?: string;
+  role?: string;
+  designation?: string;
+  department?: string;
+  date?: string;
+  attendance_date?: string;
+  check_in?: string | null;
+  checkIn?: string | null;
+  login_time?: string | null;
+  check_out?: string | null;
+  checkOut?: string | null;
+  logout_time?: string | null;
+  working_hours?: string | null;
+  workingHours?: string | null;
+  work_hours?: string | null;
+  hours?: string | null;
+  status?: string;
+  user?: {
+    id?: string | number;
+    name?: string;
+    full_name?: string;
+    email?: string;
+    role?: string;
+    department?: string;
+  };
+}
+
+export interface AdminAttendanceApiResponse {
+  status?: string;
+  records?: AdminAttendanceApiRecord[];
+  attendance?: AdminAttendanceApiRecord[];
+  data?:
+    | AdminAttendanceApiRecord[]
+    | {
+        records?: AdminAttendanceApiRecord[];
+        attendance?: AdminAttendanceApiRecord[];
+      };
+}
+
+export async function fetchAdminAttendance(params: {
+  date?: string;
+  user_id?: string;
+  status?: string;
+}): Promise<AdminAttendanceApiResponse> {
+  const qs = new URLSearchParams();
+  if (params.date) qs.set("date", params.date);
+  if (params.user_id) qs.set("user_id", params.user_id);
+  if (params.status && params.status !== "All") qs.set("status", params.status);
+  const queryStr = qs.toString();
+
+  return apiFetch<AdminAttendanceApiResponse>(
+    `/api/attendance/admin${queryStr ? `?${queryStr}` : ""}`,
+    { method: "GET" }
+  );
+}
+
+export interface FieldLocationPayload {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  remarks?: string;
+}
+
+export interface FieldLocationResponse {
+  status?: string;
+  message?: string;
+  data?: {
+    id?: string | number;
+    user_id?: string | number;
+    latitude?: number;
+    longitude?: number;
+    created_at?: string;
+  };
+}
+
+export async function logFieldLocation(
+  payload: FieldLocationPayload
+): Promise<FieldLocationResponse> {
+  return apiFetch<FieldLocationResponse>("/api/attendance/field-location", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface FieldLocationApiRecord {
+  id?: string | number;
+  user_id?: string | number;
+  employee_id?: string | number;
+  employee_name?: string;
+  full_name?: string;
+  name?: string;
+  role?: string;
+  address?: string;
+  location_address?: string;
+  latitude?: number | string;
+  longitude?: number | string;
+  lat?: number | string;
+  lng?: number | string;
+  recorded_at?: string;
+  created_at?: string;
+  timestamp?: string;
+  remarks?: string;
+  user?: {
+    id?: string | number;
+    name?: string;
+    full_name?: string;
+    role?: string;
+  };
+}
+
+export interface FieldLocationsApiResponse {
+  status?: string;
+  locations?: FieldLocationApiRecord[];
+  records?: FieldLocationApiRecord[];
+  data?:
+    | FieldLocationApiRecord[]
+    | {
+        locations?: FieldLocationApiRecord[];
+        records?: FieldLocationApiRecord[];
+      };
+}
+
+export async function fetchFieldLocations(params: {
+  user_id?: string;
+  date?: string;
+}): Promise<FieldLocationsApiResponse> {
+  const qs = new URLSearchParams();
+  if (params.user_id) qs.set("user_id", params.user_id);
+  if (params.date) qs.set("date", params.date);
+  const queryStr = qs.toString();
+
+  return apiFetch<FieldLocationsApiResponse>(
+    `/api/attendance/field-locations${queryStr ? `?${queryStr}` : ""}`,
+    { method: "GET" }
+  );
+}
