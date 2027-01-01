@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   Calendar,
   Check,
   CheckCircle2,
   Clock,
+  Loader2,
   Moon,
   Pencil,
   Plus,
@@ -13,8 +16,21 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  UserPlus,
   X,
 } from "lucide-react";
+import { useAuthMe } from "../hooks/useAuthMe";
+import {
+  assignShift,
+  createShift,
+  deleteShift,
+  fetchShifts,
+  fetchUsers,
+  getStoredAuth,
+  getStoredOrganizationId,
+  ShiftApiRecord,
+  updateShift,
+} from "../lib/api";
 
 type ActiveTab = "holidays" | "shifts";
 type HolidayFilter = "All" | "Upcoming" | "Ongoing Today" | "Past";
@@ -33,7 +49,9 @@ interface ShiftItem {
   name: string;
   startTime: string; // HH:mm
   endTime: string; // HH:mm
+  gracePeriodMinutes: number;
   weekOffs: string[];
+  isActive: boolean;
 }
 
 const TODAY_ISO = "2026-12-30";
@@ -79,37 +97,6 @@ const INITIAL_HOLIDAYS: HolidayItem[] = [
   },
 ];
 
-const INITIAL_SHIFTS: ShiftItem[] = [
-  {
-    id: "40232b22",
-    name: "Morning Chamber Shift",
-    startTime: "10:00",
-    endTime: "19:00",
-    weekOffs: ["Thursday"],
-  },
-  {
-    id: "fde5eaff",
-    name: "Court Filing Shift",
-    startTime: "09:00",
-    endTime: "18:00",
-    weekOffs: ["Sunday"],
-  },
-  {
-    id: "8c91a410",
-    name: "Standard Office Shift",
-    startTime: "09:30",
-    endTime: "18:30",
-    weekOffs: ["Saturday", "Sunday"],
-  },
-  {
-    id: "7b12c904",
-    name: "Client Desk Evening Shift",
-    startTime: "14:00",
-    endTime: "22:00",
-    weekOffs: ["Sunday"],
-  },
-];
-
 function getHolidayStatus(h: HolidayItem): "Upcoming" | "Ongoing Today" | "Past" {
   if (TODAY_ISO >= h.startDate && TODAY_ISO <= h.endDate) return "Ongoing Today";
   if (h.startDate > TODAY_ISO) return "Upcoming";
@@ -151,7 +138,16 @@ function isMorningShift(startTime: string) {
 }
 
 export default function HolidaysShiftsPage() {
+  const queryClient = useQueryClient();
+  const { adminUser } = useAuthMe();
+  const [hasToken, setHasToken] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>("holidays");
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const { token } = getStoredAuth();
+    setHasToken(Boolean(token));
+  }, []);
 
   // Holidays State
   const [holidays, setHolidays] = useState<HolidayItem[]>(INITIAL_HOLIDAYS);
@@ -164,16 +160,161 @@ export default function HolidaysShiftsPage() {
   const [holEnd, setHolEnd] = useState(TODAY_ISO);
   const [holDesc, setHolDesc] = useState("");
 
-  // Shifts State
-  const [shifts, setShifts] = useState<ShiftItem[]>(INITIAL_SHIFTS);
+  // Shifts State (API-backed)
   const [shiftSearch, setShiftSearch] = useState("");
   const [shiftFilter, setShiftFilter] = useState<ShiftFilter>("All");
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [editingShift, setEditingShift] = useState<ShiftItem | null>(null);
+  const [deletingShift, setDeletingShift] = useState<ShiftItem | null>(null);
+  const [assigningShift, setAssigningShift] = useState<ShiftItem | null>(null);
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
+  const [employeeSearch, setEmployeeSearch] = useState("");
+  const [assignValidationError, setAssignValidationError] = useState<
+    string | null
+  >(null);
   const [shiftName, setShiftName] = useState("");
+  const [shiftOrgId, setShiftOrgId] = useState("");
   const [shiftStart, setShiftStart] = useState("10:00");
   const [shiftEnd, setShiftEnd] = useState("19:00");
+  const [gracePeriod, setGracePeriod] = useState("15");
   const [shiftWeekOffs, setShiftWeekOffs] = useState<string[]>(["Sunday"]);
+  const [shiftIsActive, setShiftIsActive] = useState(true);
+  const [shiftValidationError, setShiftValidationError] = useState<
+    string | null
+  >(null);
+
+  useEffect(() => {
+    if (adminUser?.organization_id && !shiftOrgId) {
+      setShiftOrgId(String(adminUser.organization_id));
+    }
+  }, [adminUser, shiftOrgId]);
+
+  const shiftsQuery = useQuery({
+    queryKey: ["shifts"],
+    queryFn: fetchShifts,
+    enabled: hasToken,
+    retry: false,
+  });
+
+  const shifts = useMemo<ShiftItem[]>(() => {
+    const res = shiftsQuery.data;
+    if (!res) return [];
+    const rows: ShiftApiRecord[] = Array.isArray(res)
+      ? res
+      : res.shifts ?? res.data ?? [];
+
+    return rows.map((row, idx) => {
+      const id = String(row.id ?? `shift-${idx}`);
+      const rawStart = row.start_time || row.startTime || "09:00";
+      const rawEnd = row.end_time || row.endTime || "18:00";
+      return {
+        id,
+        name: row.name || row.shift_name || `Shift #${id}`,
+        startTime: rawStart.slice(0, 5),
+        endTime: rawEnd.slice(0, 5),
+        gracePeriodMinutes: Number(
+          row.grace_period_minutes ?? row.gracePeriodMinutes ?? 15
+        ),
+        weekOffs: Array.isArray(row.week_off_days)
+          ? row.week_off_days
+          : Array.isArray(row.weekOffs)
+          ? row.weekOffs
+          : [],
+        isActive:
+          row.is_active !== undefined
+            ? Boolean(row.is_active)
+            : row.isActive !== undefined
+            ? Boolean(row.isActive)
+            : row.status
+            ? row.status.toLowerCase() === "active"
+            : true,
+      };
+    });
+  }, [shiftsQuery.data]);
+
+  const createShiftMutation = useMutation({
+    mutationFn: createShift,
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ["shifts"] });
+      setShiftModalOpen(false);
+      setShiftValidationError(null);
+      setToastMessage(res?.message || "Shift created successfully.");
+      setTimeout(() => setToastMessage(null), 3200);
+    },
+  });
+
+  const updateShiftMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Parameters<typeof updateShift>[1];
+    }) => updateShift(id, payload),
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ["shifts"] });
+      setShiftModalOpen(false);
+      setShiftValidationError(null);
+      setToastMessage(res?.message || "Shift updated successfully.");
+      setTimeout(() => setToastMessage(null), 3200);
+    },
+  });
+
+  const deleteShiftMutation = useMutation({
+    mutationFn: deleteShift,
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ["shifts"] });
+      setDeletingShift(null);
+      setToastMessage(res?.message || "Shift deleted successfully.");
+      setTimeout(() => setToastMessage(null), 3200);
+    },
+  });
+
+  const storedOrgId =
+    getStoredOrganizationId() ||
+    (adminUser?.organization_id ? String(adminUser.organization_id) : "");
+
+  const employeesQuery = useQuery({
+    queryKey: ["users", "assign-shift", storedOrgId],
+    queryFn: () =>
+      fetchUsers({
+        organization_id: storedOrgId || undefined,
+        limit: 100,
+      }),
+    enabled: hasToken,
+    retry: false,
+  });
+
+  const employeesList = useMemo(
+    () => employeesQuery.data?.employees ?? [],
+    [employeesQuery.data]
+  );
+
+  const filteredEmployees = useMemo(() => {
+    const q = employeeSearch.trim().toLowerCase();
+    if (!q) return employeesList;
+    return employeesList.filter(
+      (emp) =>
+        emp.full_name.toLowerCase().includes(q) ||
+        emp.email.toLowerCase().includes(q) ||
+        (emp.role || "").toLowerCase().includes(q)
+    );
+  }, [employeesList, employeeSearch]);
+
+  const assignShiftMutation = useMutation({
+    mutationFn: assignShift,
+    onSuccess: async (res) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["shifts"] }),
+        queryClient.invalidateQueries({ queryKey: ["users", "assign-shift"] }),
+      ]);
+      setAssigningShift(null);
+      setSelectedEmployeeIds([]);
+      setAssignValidationError(null);
+      setToastMessage(res?.message || "Shift assigned successfully.");
+      setTimeout(() => setToastMessage(null), 3200);
+    },
+  });
 
   // Holiday Stats & Filtering
   const holidayStats = useMemo(() => {
@@ -294,9 +435,16 @@ export default function HolidaysShiftsPage() {
   const openCreateShift = () => {
     setEditingShift(null);
     setShiftName("");
-    setShiftStart("10:00");
-    setShiftEnd("19:00");
+    setShiftOrgId(
+      adminUser?.organization_id ? String(adminUser.organization_id) : ""
+    );
+    setShiftStart("09:00");
+    setShiftEnd("18:00");
+    setGracePeriod("15");
     setShiftWeekOffs(["Sunday"]);
+    setShiftIsActive(true);
+    setShiftValidationError(null);
+    createShiftMutation.reset();
     setShiftModalOpen(true);
   };
 
@@ -305,7 +453,12 @@ export default function HolidaysShiftsPage() {
     setShiftName(s.name);
     setShiftStart(s.startTime);
     setShiftEnd(s.endTime);
+    setGracePeriod(String(s.gracePeriodMinutes ?? 15));
     setShiftWeekOffs(s.weekOffs);
+    setShiftIsActive(s.isActive);
+    setShiftValidationError(null);
+    createShiftMutation.reset();
+    updateShiftMutation.reset();
     setShiftModalOpen(true);
   };
 
@@ -317,42 +470,123 @@ export default function HolidaysShiftsPage() {
 
   const handleSaveShift = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!shiftName.trim()) return;
-    if (editingShift) {
-      setShifts((prev) =>
-        prev.map((item) =>
-          item.id === editingShift.id
-            ? {
-                ...item,
-                name: shiftName.trim(),
-                startTime: shiftStart,
-                endTime: shiftEnd,
-                weekOffs: shiftWeekOffs,
-              }
-            : item
-        )
-      );
-    } else {
-      setShifts((prev) => [
-        {
-          id: Math.random().toString(16).slice(2, 10),
-          name: shiftName.trim(),
-          startTime: shiftStart,
-          endTime: shiftEnd,
-          weekOffs: shiftWeekOffs,
-        },
-        ...prev,
-      ]);
+    setShiftValidationError(null);
+    createShiftMutation.reset();
+    updateShiftMutation.reset();
+
+    if (!shiftName.trim()) {
+      setShiftValidationError("Shift Name is required.");
+      return;
     }
-    setShiftModalOpen(false);
+    if (!shiftStart || !shiftEnd) {
+      setShiftValidationError("Start Time and End Time are required.");
+      return;
+    }
+
+    const graceNum = Number(gracePeriod);
+    if (gracePeriod === "" || Number.isNaN(graceNum) || graceNum < 0) {
+      setShiftValidationError(
+        "Grace Period must be a valid non-negative number of minutes."
+      );
+      return;
+    }
+
+    if (editingShift) {
+      updateShiftMutation.mutate({
+        id: editingShift.id,
+        payload: {
+          shift_name: shiftName.trim(),
+          start_time: shiftStart,
+          end_time: shiftEnd,
+          grace_period_minutes: graceNum,
+          week_off_days: shiftWeekOffs,
+          is_active: shiftIsActive,
+        },
+      });
+      return;
+    }
+
+    const orgId = (
+      getStoredOrganizationId() ||
+      shiftOrgId ||
+      (adminUser?.organization_id ? String(adminUser.organization_id) : "")
+    ).trim();
+
+    if (!orgId) {
+      setShiftValidationError(
+        "Organization ID not found in localStorage. Please sign in again."
+      );
+      return;
+    }
+
+    createShiftMutation.mutate({
+      organization_id: orgId,
+      shift_name: shiftName.trim(),
+      start_time: shiftStart,
+      end_time: shiftEnd,
+      grace_period_minutes: graceNum,
+      week_off_days: shiftWeekOffs,
+    });
   };
 
-  const handleDeleteShift = (id: string) => {
-    setShifts((prev) => prev.filter((item) => item.id !== id));
+  const openDeleteShiftModal = (s: ShiftItem) => {
+    deleteShiftMutation.reset();
+    setDeletingShift(s);
+  };
+
+  const handleConfirmDeleteShift = () => {
+    if (!deletingShift) return;
+    deleteShiftMutation.mutate(deletingShift.id);
+  };
+
+  const openAssignShiftModal = (s: ShiftItem) => {
+    setAssigningShift(s);
+    setSelectedEmployeeIds(
+      employeesList.filter((e) => e.shift_id === s.id).map((e) => e.id)
+    );
+    setEmployeeSearch("");
+    setAssignValidationError(null);
+    assignShiftMutation.reset();
+  };
+
+  const toggleEmployeeSelection = (empId: string) => {
+    setSelectedEmployeeIds((prev) =>
+      prev.includes(empId)
+        ? prev.filter((id) => id !== empId)
+        : [...prev, empId]
+    );
+  };
+
+  const handleConfirmAssignShift = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assigningShift) return;
+    setAssignValidationError(null);
+    assignShiftMutation.reset();
+
+    if (selectedEmployeeIds.length === 0) {
+      setAssignValidationError("Please select at least one employee.");
+      return;
+    }
+
+    assignShiftMutation.mutate({
+      shift_id: assigningShift.id,
+      ...(selectedEmployeeIds.length === 1
+        ? { user_id: selectedEmployeeIds[0] }
+        : {}),
+      user_ids: selectedEmployeeIds,
+    });
   };
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-10">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-[#D99B26]/40 bg-[#14243B] px-4 py-3 text-xs font-semibold text-white shadow-xl">
+          <CheckCircle2 className="h-4 w-4 text-[#D99B26]" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       {/* Top Banner */}
       <div className="flex flex-col gap-4 rounded-2xl border border-[#E6DFCE] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3.5">
@@ -701,117 +935,154 @@ export default function HolidaysShiftsPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[#EFE9DA] bg-[#FAF7F0]/70 text-[11px] font-bold uppercase tracking-wider text-[#5C667A]">
-                    <th className="px-5 py-3.5">#</th>
-                    <th className="px-4 py-3.5">Shift Name</th>
-                    <th className="px-4 py-3.5">Working Hours</th>
-                    <th className="px-4 py-3.5">Designated Week Offs</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EFE9DA] text-sm">
-                  {filteredShifts.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-5 py-12 text-center text-sm text-[#6B7280]"
-                      >
-                        No shifts found. Click &apos;+ Create Shift&apos; to add
-                        one.
-                      </td>
+              {hasToken && shiftsQuery.isLoading ? (
+                <div className="flex items-center justify-center gap-2 py-12 text-sm font-medium text-[#14243B]">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#B47B14]" />
+                  <span>Loading work shifts...</span>
+                </div>
+              ) : shiftsQuery.isError ? (
+                <div className="m-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>
+                    {shiftsQuery.error instanceof Error
+                      ? shiftsQuery.error.message
+                      : "Failed to load work shifts."}
+                  </span>
+                </div>
+              ) : (
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[#EFE9DA] bg-[#FAF7F0]/70 text-[11px] font-bold uppercase tracking-wider text-[#5C667A]">
+                      <th className="px-5 py-3.5">#</th>
+                      <th className="px-4 py-3.5">Shift Name</th>
+                      <th className="px-4 py-3.5">Working Hours</th>
+                      <th className="px-4 py-3.5">Designated Week Offs</th>
+                      <th className="px-4 py-3.5">Status</th>
+                      <th className="px-5 py-3.5 text-right">Actions</th>
                     </tr>
-                  ) : (
-                    filteredShifts.map((s, idx) => {
-                      const morning = isMorningShift(s.startTime);
-                      return (
-                        <tr
-                          key={s.id}
-                          className="transition hover:bg-[#FAF7F0]/50"
+                  </thead>
+                  <tbody className="divide-y divide-[#EFE9DA] text-sm">
+                    {filteredShifts.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-5 py-12 text-center text-sm text-[#6B7280]"
                         >
-                          <td className="px-5 py-4 text-xs font-semibold text-[#6B7280]">
-                            {idx + 1}
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-3">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FAF7F0] text-[#B47B14] border border-[#E6DFCE]">
-                                <Clock className="h-4 w-4" />
-                              </span>
-                              <div>
-                                <p className="font-semibold text-[#14243B]">
-                                  {s.name}
-                                </p>
-                                <p className="text-[11px] text-[#8A94A6]">
-                                  ID: {s.id}...
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#14243B]">
-                              {morning ? (
-                                <Sun className="h-3.5 w-3.5 text-[#B47B14]" />
-                              ) : (
-                                <Moon className="h-3.5 w-3.5 text-indigo-600" />
-                              )}
-                              <span>
-                                {formatTime12h(s.startTime)} -{" "}
-                                {formatTime12h(s.endTime)}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#6B7280]">
-                              <Clock className="h-3 w-3" />
-                              <span>
-                                {calcDurationHours(s.startTime, s.endTime)}{" "}
-                                duration
-                              </span>
-                            </p>
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="flex flex-wrap gap-1.5">
-                              {s.weekOffs.length === 0 ? (
-                                <span className="text-xs text-[#9AA3B2]">
-                                  None
+                          No shifts found. Click &apos;+ Create Shift&apos; to add
+                          one.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredShifts.map((s, idx) => {
+                        const morning = isMorningShift(s.startTime);
+                        return (
+                          <tr
+                            key={s.id}
+                            className="transition hover:bg-[#FAF7F0]/50"
+                          >
+                            <td className="px-5 py-4 text-xs font-semibold text-[#6B7280]">
+                              {idx + 1}
+                            </td>
+                            <td className="px-4 py-4">
+                              <div className="flex items-center gap-3">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FAF7F0] text-[#B47B14] border border-[#E6DFCE]">
+                                  <Clock className="h-4 w-4" />
                                 </span>
-                              ) : (
-                                s.weekOffs.map((day) => (
-                                  <span
-                                    key={day}
-                                    className="rounded-lg border border-[#E6DFCE] bg-[#FAF7F0] px-2.5 py-1 text-xs font-medium text-[#14243B]"
-                                  >
-                                    {day}
+                                <div>
+                                  <p className="font-semibold text-[#14243B]">
+                                    {s.name}
+                                  </p>
+                                  <p className="text-[11px] text-[#8A94A6]">
+                                    Grace: {s.gracePeriodMinutes} mins
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#14243B]">
+                                {morning ? (
+                                  <Sun className="h-3.5 w-3.5 text-[#B47B14]" />
+                                ) : (
+                                  <Moon className="h-3.5 w-3.5 text-indigo-600" />
+                                )}
+                                <span>
+                                  {formatTime12h(s.startTime)} -{" "}
+                                  {formatTime12h(s.endTime)}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#6B7280]">
+                                <Clock className="h-3 w-3" />
+                                <span>
+                                  {calcDurationHours(s.startTime, s.endTime)}{" "}
+                                  duration
+                                </span>
+                              </p>
+                            </td>
+                            <td className="px-4 py-4">
+                              <div className="flex flex-wrap gap-1.5">
+                                {s.weekOffs.length === 0 ? (
+                                  <span className="text-xs text-[#9AA3B2]">
+                                    None
                                   </span>
-                                ))
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => openEditShift(s)}
-                                title="Edit Shift"
-                                className="rounded-lg p-1.5 text-[#5C667A] transition hover:bg-[#FAF7F0] hover:text-[#14243B]"
+                                ) : (
+                                  s.weekOffs.map((day) => (
+                                    <span
+                                      key={day}
+                                      className="rounded-lg border border-[#E6DFCE] bg-[#FAF7F0] px-2.5 py-1 text-xs font-medium text-[#14243B]"
+                                    >
+                                      {day}
+                                    </span>
+                                  ))
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-4">
+                              <span
+                                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                                  s.isActive
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                    : "border-slate-200 bg-slate-100 text-slate-600"
+                                }`}
                               >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteShift(s.id)}
-                                title="Delete Shift"
-                                className="rounded-lg p-1.5 text-[#5C667A] transition hover:bg-rose-50 hover:text-rose-600"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                                {s.isActive ? "Active" : "Inactive"}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openAssignShiftModal(s)}
+                                  title="Assign Shift"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#E6DFCE] bg-[#FAF7F0] px-2.5 py-1 text-xs font-semibold text-[#14243B] transition hover:border-[#B47B14] hover:bg-white"
+                                >
+                                  <UserPlus className="h-3.5 w-3.5 text-[#B47B14]" />
+                                  <span>Assign</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditShift(s)}
+                                  title="Edit Shift"
+                                  className="rounded-lg p-1.5 text-[#5C667A] transition hover:bg-[#FAF7F0] hover:text-[#14243B]"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openDeleteShiftModal(s)}
+                                  title="Delete Shift"
+                                  className="rounded-lg p-1.5 text-[#5C667A] transition hover:bg-rose-50 hover:text-rose-600"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
         </>
@@ -927,7 +1198,7 @@ export default function HolidaysShiftsPage() {
           >
             <div className="flex items-center justify-between border-b border-[#EFE9DA] pb-4">
               <h2 className="text-lg font-bold text-[#14243B]">
-                {editingShift ? "Edit Shift Details" : "Create Shift"}
+                {editingShift ? "Edit Shift Details" : "Create New Shift"}
               </h2>
               <button
                 type="button"
@@ -948,8 +1219,8 @@ export default function HolidaysShiftsPage() {
                   required
                   value={shiftName}
                   onChange={(e) => setShiftName(e.target.value)}
-                  placeholder="e.g. Morning Chamber Shift"
-                  className="w-full rounded-xl border border-[#E2D9C5] px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none focus:ring-2 focus:ring-[#B47B14]/20"
+                  placeholder="e.g. Morning Shift / General Day Shift"
+                  className="w-full rounded-xl border border-[#E2D9C5] px-3.5 py-2.5 text-sm text-[#14243B] placeholder:text-[#9AA3B2] focus:border-[#B47B14] focus:outline-none focus:ring-2 focus:ring-[#B47B14]/20"
                 />
               </div>
 
@@ -1019,6 +1290,62 @@ export default function HolidaysShiftsPage() {
                 </p>
               </div>
 
+              {/* Grace Period & Active Status (Edit Shift) */}
+              {editingShift && (
+                <>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                      Grace Period (minutes)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={gracePeriod}
+                      onChange={(e) => setGracePeriod(e.target.value)}
+                      className="w-full rounded-xl border border-[#E2D9C5] px-3.5 py-2.5 text-sm text-[#14243B] focus:border-[#B47B14] focus:outline-none focus:ring-2 focus:ring-[#B47B14]/20"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-[#E2D9C5] bg-[#FAF7F0]/70 px-4 py-2.5">
+                    <div>
+                      <span className="block text-xs font-bold uppercase tracking-wider text-[#14243B]">
+                        Active Status
+                      </span>
+                      <span className="text-[11px] text-[#6B7280]">
+                        Enable or deactivate this work shift
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShiftIsActive((prev) => !prev)}
+                      className={`rounded-full border px-3.5 py-1 text-xs font-semibold transition ${
+                        shiftIsActive
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                          : "border-slate-300 bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {shiftIsActive ? "Active" : "Inactive"}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {(shiftValidationError ||
+                createShiftMutation.isError ||
+                updateShiftMutation.isError) && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>
+                    {shiftValidationError ||
+                      (createShiftMutation.error instanceof Error
+                        ? createShiftMutation.error.message
+                        : updateShiftMutation.error instanceof Error
+                        ? updateShiftMutation.error.message
+                        : "Failed to save shift.")}
+                  </span>
+                </div>
+              )}
+
               <div className="flex justify-end gap-2.5 border-t border-[#EFE9DA] pt-4">
                 <button
                   type="button"
@@ -1029,13 +1356,251 @@ export default function HolidaysShiftsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105"
+                  disabled={
+                    createShiftMutation.isPending ||
+                    updateShiftMutation.isPending
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-60"
                 >
-                  {editingShift ? "Save Changes" : "Create Shift"}
+                  {(createShiftMutation.isPending ||
+                    updateShiftMutation.isPending) && (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  )}
+                  <span>
+                    {editingShift
+                      ? updateShiftMutation.isPending
+                        ? "Saving..."
+                        : "Save Changes"
+                      : createShiftMutation.isPending
+                      ? "Creating..."
+                      : "Create Shift"}
+                  </span>
                 </button>
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* DELETE SHIFT CONFIRMATION MODAL */}
+      {deletingShift && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243B]/20 p-4 backdrop-blur-xs"
+          onClick={() => setDeletingShift(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-[#E6DFCE] bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#EFE9DA] pb-3.5">
+              <div>
+                <h2 className="text-lg font-bold text-[#14243B]">
+                  Delete Shift
+                </h2>
+                <p className="mt-0.5 text-xs text-[#5C667A]">
+                  Are you sure you want to delete this work shift?
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingShift(null)}
+                aria-label="Close delete shift modal"
+                className="rounded-xl p-1.5 text-[#6B7280] hover:bg-[#FAF7F0] hover:text-[#14243B]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[#EFE9DA] bg-[#FAF7F0] p-4 text-xs">
+              <p className="text-sm font-bold text-[#14243B]">
+                {deletingShift.name}
+              </p>
+              <p className="mt-1 text-[#5C667A]">
+                {formatTime12h(deletingShift.startTime)} -{" "}
+                {formatTime12h(deletingShift.endTime)} • Grace:{" "}
+                {deletingShift.gracePeriodMinutes} mins
+              </p>
+            </div>
+
+            {deleteShiftMutation.isError && (
+              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                <span>
+                  {deleteShiftMutation.error instanceof Error
+                    ? deleteShiftMutation.error.message
+                    : "Failed to delete shift."}
+                </span>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2.5 border-t border-[#EFE9DA] pt-4">
+              <button
+                type="button"
+                onClick={() => setDeletingShift(null)}
+                className="rounded-xl border border-[#D8CEB8] bg-white px-4 py-2 text-sm font-semibold text-[#14243B] hover:bg-[#FAF7F0]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteShiftMutation.isPending}
+                onClick={handleConfirmDeleteShift}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleteShiftMutation.isPending && (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                )}
+                <span>
+                  {deleteShiftMutation.isPending
+                    ? "Deleting..."
+                    : "Delete Shift"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ASSIGN SHIFT MODAL */}
+      {assigningShift && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243B]/20 p-4 backdrop-blur-xs"
+          onClick={() => setAssigningShift(null)}
+        >
+          <form
+            onSubmit={handleConfirmAssignShift}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl border border-[#E6DFCE] bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#EFE9DA] pb-3.5">
+              <div>
+                <h2 className="text-lg font-bold text-[#14243B]">
+                  Assign Shift
+                </h2>
+                <p className="mt-0.5 text-xs text-[#5C667A]">
+                  {assigningShift.name} • {formatTime12h(assigningShift.startTime)} -{" "}
+                  {formatTime12h(assigningShift.endTime)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssigningShift(null)}
+                aria-label="Close assign shift modal"
+                className="rounded-xl p-1.5 text-[#6B7280] hover:bg-[#FAF7F0] hover:text-[#14243B]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Search Employees */}
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A94A6]" />
+              <input
+                type="text"
+                value={employeeSearch}
+                onChange={(e) => setEmployeeSearch(e.target.value)}
+                placeholder="Search employees by name, email, or role..."
+                className="w-full rounded-xl border border-[#E2D9C5] bg-white py-2 pl-10 pr-4 text-sm text-[#14243B] placeholder:text-[#9AA3B2] focus:border-[#B47B14] focus:outline-none focus:ring-2 focus:ring-[#B47B14]/20"
+              />
+            </div>
+
+            {/* Employees List */}
+            <div className="max-h-64 overflow-y-auto rounded-2xl border border-[#EFE9DA] divide-y divide-[#EFE9DA]">
+              {employeesQuery.isLoading ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-xs font-medium text-[#5C667A]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#B47B14]" />
+                  <span>Loading employees...</span>
+                </div>
+              ) : employeesQuery.isError ? (
+                <div className="p-4 text-xs font-medium text-rose-600">
+                  {employeesQuery.error instanceof Error
+                    ? employeesQuery.error.message
+                    : "Failed to load employees."}
+                </div>
+              ) : filteredEmployees.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#6B7280]">
+                  No employees found.
+                </div>
+              ) : (
+                filteredEmployees.map((emp) => {
+                  const checked = selectedEmployeeIds.includes(emp.id);
+                  const alreadyAssigned = emp.shift_id === assigningShift.id;
+                  return (
+                    <label
+                      key={emp.id}
+                      className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-xs transition hover:bg-[#FAF7F0]/70 ${
+                        checked ? "bg-[#FAF7F0]" : "bg-white"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleEmployeeSelection(emp.id)}
+                          className="h-4 w-4 rounded border-[#D8CEB8] accent-[#B47B14]"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-[#14243B]">
+                            {emp.full_name}
+                          </p>
+                          <p className="truncate text-[11px] text-[#6B7280]">
+                            {emp.email} {emp.role ? `• ${emp.role}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      {alreadyAssigned && (
+                        <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Assigned
+                        </span>
+                      )}
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            {(assignValidationError || assignShiftMutation.isError) && (
+              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                <span>
+                  {assignValidationError ||
+                    (assignShiftMutation.error instanceof Error
+                      ? assignShiftMutation.error.message
+                      : "Failed to assign shift.")}
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-t border-[#EFE9DA] pt-4">
+              <span className="text-xs font-medium text-[#5C667A]">
+                {selectedEmployeeIds.length} employee
+                {selectedEmployeeIds.length === 1 ? "" : "s"} selected
+              </span>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAssigningShift(null)}
+                  className="rounded-xl border border-[#D8CEB8] bg-white px-4 py-2 text-sm font-semibold text-[#14243B] hover:bg-[#FAF7F0]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={assignShiftMutation.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#B47B14] to-[#D99B26] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-60"
+                >
+                  {assignShiftMutation.isPending && (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  )}
+                  <span>
+                    {assignShiftMutation.isPending
+                      ? "Assigning..."
+                      : "Assign Shift"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
     </div>
