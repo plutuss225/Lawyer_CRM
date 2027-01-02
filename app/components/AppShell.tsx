@@ -27,6 +27,7 @@ import {
   UserCheck,
   ReceiptIndianRupee,
   Clock,
+  Briefcase,
 } from "lucide-react";
 import {
   ActsIcon,
@@ -72,7 +73,7 @@ const ATTENDANCE_SIDEBAR_ITEMS: Array<{
   href: string;
 }> = [
   { label: "Attendance", icon: Calendar, href: "/attendance" },
-  { label: "Leave Management", icon: CalendarOff, href: "/leave-management" },
+  { label: "Leave Management", icon: Briefcase, href: "/leave-management" },
   { label: "Regularization", icon: ClipboardCheck, href: "/regularization" },
   { label: "Field Locations", icon: MapPin, href: "/field-locations" },
   { label: "Holidays & Shifts", icon: Clock, href: "/holidays-shifts" },
@@ -235,7 +236,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Left Sticky Services Sidebar */}
       <aside
-        className={`fixed left-0 top-1/2 -translate-y-1/2 flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] py-3.5 text-white shadow-xl transition-all duration-300 ${servicesOpen
+        className={`fixed left-0 top-1/2 -translate-y-1/2 flex-col rounded-r-3xl bg-gradient-to-b from-[#B47B14] to-[#D99B26] text-white shadow-xl transition-all duration-300 ${
+          isAttendanceSection ? "min-h-[380px] py-5" : "py-3.5"
+        } ${servicesOpen
           ? "flex z-40 w-68 px-3"
           : "hidden sm:flex z-30 w-14 items-center px-1.5"
           }`}
@@ -292,7 +295,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </button>
 
-        <div className="flex w-full flex-col gap-1">
+        <div
+          className={`flex w-full flex-col ${
+            isAttendanceSection ? "flex-1 justify-evenly gap-3" : "gap-1"
+          }`}
+        >
           {sidebarItems.map((service) => {
             const Icon = service.icon;
             const isSelected = service.href

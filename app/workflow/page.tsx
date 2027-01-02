@@ -17,7 +17,7 @@ import {
   Pencil,
   Loader2,
 } from "lucide-react";
-import { apiFetch, getWorkflows, getWorkflowById } from "../lib/api";
+import { apiFetch, getWorkflows, getWorkflowById, deleteWorkflow } from "../lib/api";
 
 type FormFieldType =
   | "text"
