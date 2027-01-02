@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchTeams } from "../lib/api";
 import {
   GitBranch,
   Plus,
@@ -41,6 +42,7 @@ interface WorkflowStage {
   name: string;
   estimatedDays: number;
   assignedRole: string;
+  team_id?: string;
   formFields?: StageFormField[];
   enableApproval?: boolean;
   rejectRedirectTeam?: string;
@@ -165,17 +167,41 @@ export default function WorkflowEnginePage() {
     );
   };
 
+  const { data: teamsData } = useQuery({
+    queryKey: ["teams"],
+    queryFn: () => fetchTeams(),
+    retry: false,
+  });
+
+  const apiTeams = useMemo(() => {
+    const raw = Array.isArray(teamsData)
+      ? teamsData
+      : (teamsData as any)?.teams ?? (teamsData as any)?.data ?? [];
+    return Array.isArray(raw) ? raw : [];
+  }, [teamsData]);
+
   const saveMutation = useMutation({
     mutationFn: async (wf: DocumentWorkflow) => {
+      const payload = {
+        ...wf,
+        name: wf.documentType,
+        workflow_type: "document",
+        stages: wf.stages.map((s, idx) => ({
+          ...s,
+          stage_name: s.name,
+          sequence: idx + 1,
+          team_id: s.team_id || null,
+        })),
+      };
       if (editingWorkflowId) {
         return await apiFetch(`/api/workflow-engine/templates/${editingWorkflowId}`, {
           method: "PUT",
-          body: JSON.stringify(wf),
+          body: JSON.stringify(payload),
         });
       }
       return await apiFetch("/api/workflow-engine/templates", {
         method: "POST",
-        body: JSON.stringify(wf),
+        body: JSON.stringify(payload),
       });
     },
     onError: (err) => {
@@ -223,7 +249,8 @@ export default function WorkflowEnginePage() {
               id: String(s.id ?? `st-${idx}`),
               name: s.name ?? s.stage_name ?? `Stage ${idx + 1}`,
               estimatedDays: Number(s.estimatedDays ?? s.estimated_days ?? 1),
-              assignedRole: s.assignedRole ?? s.assigned_role ?? "Conveyancing Team",
+              assignedRole: s.assignedRole ?? s.assigned_role ?? s.team_name ?? "Conveyancing Team",
+              team_id: s.team_id ?? undefined,
               formFields: Array.isArray(s.formFields ?? s.form_fields)
                 ? (s.formFields ?? s.form_fields).map((f: any, fIdx: number) => ({
                     id: String(f.id ?? `ff-${fIdx}`),
@@ -401,23 +428,51 @@ export default function WorkflowEnginePage() {
                 className="flex-1 min-w-[140px] rounded-lg border border-slate-200 px-2.5 py-1.5 font-semibold text-[#14243B] outline-none focus:border-[#CA8E1F]"
               />
               <select
-                value={st.assignedRole}
-                onChange={(e) =>
+                value={
+                  apiTeams.length > 0
+                    ? st.team_id ??
+                      String(
+                        apiTeams.find(
+                          (t: any) =>
+                            (t.name ?? t.team_name ?? "").toLowerCase() ===
+                            (st.assignedRole ?? "").toLowerCase()
+                        )?.id ?? ""
+                      )
+                    : st.assignedRole
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const matchedTeam = apiTeams.find((t: any) => String(t.id) === val);
                   setStages((prev) =>
                     prev.map((item) =>
                       item.id === st.id
-                        ? { ...item, assignedRole: e.target.value }
+                        ? {
+                            ...item,
+                            team_id: matchedTeam ? String(matchedTeam.id) : item.team_id,
+                            assignedRole: matchedTeam ? (matchedTeam.name ?? matchedTeam.team_name ?? val) : val,
+                          }
                         : item
                     )
-                  )
-                }
+                  );
+                }}
                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 outline-none"
               >
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
+                {apiTeams.length > 0 ? (
+                  <>
+                    <option value="">Select Team</option>
+                    {apiTeams.map((t: any) => (
+                      <option key={t.id} value={String(t.id)}>
+                        {t.name ?? t.team_name}
+                      </option>
+                    ))}
+                  </>
+                ) : (
+                  ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))
+                )}
               </select>
               <div className="flex items-center gap-1">
                 <input

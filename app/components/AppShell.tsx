@@ -184,9 +184,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           : item
     )
     : NAV_ITEMS.filter(
-      (item) =>
-        item.href !== "/member-dashboard" &&
-        item.href !== "/my-tasks"
+      (item) => item.href !== "/member-dashboard"
     );
 
   const {

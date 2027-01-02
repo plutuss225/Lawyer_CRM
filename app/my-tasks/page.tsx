@@ -1,6 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getMyWorkTasks,
+  acceptTask,
+  startTask,
+  reassignTask,
+  getWorkflows,
+  getWorkflowById,
+  getWorkflowInstance,
+  submitStageInstance,
+} from "../lib/api";
 import {
   ArrowLeftRight,
   Check,
@@ -50,6 +61,33 @@ export default function MyTasksPage() {
     requestTaskReassignment,
   } = useMember();
 
+  const queryClient = useQueryClient();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  const { data: myWorkData, isLoading: isTasksLoading } = useQuery({
+    queryKey: ["my-work-tasks"],
+    queryFn: getMyWorkTasks,
+    enabled: mounted,
+    retry: false,
+  });
+
+  const acceptTaskMutation = useMutation({
+    mutationFn: (taskId: string | number) => acceptTask(taskId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-work-tasks"] });
+      showToast("Task accepted.");
+    },
+  });
+
+  const startTaskMutation = useMutation({
+    mutationFn: (taskId: string | number) => startTask(taskId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-work-tasks"] });
+      showToast("Task started.");
+    },
+  });
+
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [commentInput, setCommentInput] = useState("");
@@ -67,13 +105,54 @@ export default function MyTasksPage() {
   };
 
   const myTasks = useMemo(() => {
-    if (currentEmployee.isAdmin) return tasks;
-    return tasks.filter(
-      (t) =>
-        t.assignedToId === currentEmployee.id ||
-        t.delegatedToInternId === currentEmployee.id
-    );
-  }, [tasks, currentEmployee]);
+    const raw = Array.isArray(myWorkData)
+      ? myWorkData
+      : (myWorkData as any)?.data ?? (myWorkData as any)?.tasks ?? null;
+    if (mounted && Array.isArray(raw)) {
+      return raw.map((t: any) => {
+        const rawStatus = String(t.status ?? "pending").toLowerCase();
+        let status: TaskWorkflowStatus = "Pending";
+        if (rawStatus === "in_progress" || rawStatus === "accepted") status = "In Progress";
+        else if (rawStatus === "submitted" || rawStatus === "under_review") status = "In Review";
+        else if (rawStatus === "approved" || rawStatus === "completed") status = "Completed";
+        else if (rawStatus === "correction_required" || rawStatus === "rejected") status = "Clarification Requested";
+
+        return {
+          id: String(t.id ?? t.task_id ?? Math.random()),
+          title: t.stage_name ?? t.title ?? t.workflow_name ?? "Workflow Task",
+          clientName: t.client_name ?? "Client",
+          caseTitle: t.workflow_name ?? t.document_type ?? t.job_title ?? "Document Workflow",
+          status,
+          priority: (t.priority ?? "Medium") as any,
+          dueDate: t.due_date
+            ? new Date(t.due_date).toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "—",
+          assignedToId: String(t.assigned_to ?? currentEmployee.id),
+          assignedBy: t.assigned_by_name ?? t.assigned_by ?? "System",
+          reviewerName: t.reviewer_name ?? undefined,
+          delegatedToInternId: undefined,
+          description: t.description ?? `Stage: ${t.stage_name ?? "Task"}`,
+          checklist: Array.isArray(t.checklist) ? t.checklist : [],
+          files: Array.isArray(t.files) ? t.files : [],
+          uploadedFiles: Array.isArray(t.uploadedFiles ?? t.files) ? (t.uploadedFiles ?? t.files) : [],
+          comments: Array.isArray(t.comments) ? t.comments : [],
+          clientPhone: t.mobile_number ?? t.phone ?? "",
+          clientEmail: t.email ?? "",
+          workflowTemplateId: t.workflow_template_id ?? t.template_id ?? t.workflow_id ?? undefined,
+          workflowInstanceId: t.workflow_instance_id ?? undefined,
+          stageId: t.stage_id ?? undefined,
+          stageInstanceId: t.stage_instance_id ?? t.id ?? undefined,
+          formFields: Array.isArray(t.form_fields) ? t.form_fields : undefined,
+          _rawStatus: rawStatus,
+        };
+      });
+    }
+    return [];
+  }, [mounted, myWorkData, currentEmployee.id]);
 
   const filteredTasks = useMemo(() => {
     if (statusFilter === "All") return myTasks;
@@ -84,6 +163,106 @@ export default function MyTasksPage() {
     if (!openTaskId) return null;
     return myTasks.find((t) => t.id === openTaskId) ?? null;
   }, [myTasks, openTaskId]);
+
+  const [stageFormValues, setStageFormValues] = useState<Record<string, any>>({});
+
+  const { data: workflowsListData } = useQuery({
+    queryKey: ["workflows"],
+    queryFn: getWorkflows,
+    enabled: mounted,
+    retry: false,
+  });
+
+  const resolvedTemplateId = useMemo(() => {
+    if (!activeTask) return undefined;
+    if (activeTask.workflowTemplateId) return activeTask.workflowTemplateId;
+    const raw = Array.isArray(workflowsListData)
+      ? workflowsListData
+      : (workflowsListData as any)?.data ??
+        (workflowsListData as any)?.templates ??
+        (workflowsListData as any)?.workflows ??
+        [];
+    const match = raw.find(
+      (w: any) =>
+        (w.name ?? w.documentType ?? w.document_type ?? "").toLowerCase() ===
+        (activeTask.caseTitle ?? "").toLowerCase()
+    );
+    return match ? String(match.id) : undefined;
+  }, [activeTask, workflowsListData]);
+
+  const { data: activeWorkflowDetail, isLoading: isWorkflowDetailLoading } = useQuery({
+    queryKey: ["task-workflow-detail", resolvedTemplateId],
+    queryFn: () => getWorkflowById(resolvedTemplateId!),
+    enabled: Boolean(resolvedTemplateId),
+    retry: false,
+  });
+
+  const { data: activeInstanceDetail, isLoading: isInstanceDetailLoading } = useQuery({
+    queryKey: ["task-workflow-instance", activeTask?.workflowInstanceId],
+    queryFn: () => getWorkflowInstance(activeTask!.workflowInstanceId!),
+    enabled: Boolean(activeTask?.workflowInstanceId && !resolvedTemplateId),
+    retry: false,
+  });
+
+  const activeStageFormFields = useMemo(() => {
+    if (!activeTask) return [];
+    if (Array.isArray(activeTask.formFields) && activeTask.formFields.length > 0) {
+      return activeTask.formFields;
+    }
+    const inst = (activeInstanceDetail as any)?.data ?? activeInstanceDetail;
+    const instStages = Array.isArray(inst?.stages)
+      ? inst.stages
+      : Array.isArray(inst?.stage_instances)
+      ? inst.stage_instances
+      : [];
+    if (instStages.length > 0) {
+      const matchedInst =
+        instStages.find(
+          (s: any) =>
+            (activeTask.stageInstanceId &&
+              String(s.id ?? s.stage_instance_id) === String(activeTask.stageInstanceId)) ||
+            (s.stage_name ?? s.name ?? "").trim().toLowerCase() ===
+              (activeTask.title ?? "").trim().toLowerCase()
+        ) ?? (instStages.length === 1 ? instStages[0] : undefined);
+      const instFields =
+        matchedInst?.form_fields ??
+        matchedInst?.formFields ??
+        matchedInst?.fields ??
+        [];
+      if (instFields.length > 0) return instFields;
+    }
+
+    const tpl =
+      (activeWorkflowDetail as any)?.data ??
+      (activeWorkflowDetail as any)?.template ??
+      activeWorkflowDetail;
+    const stagesList = Array.isArray(tpl?.stages) ? tpl.stages : [];
+    const taskStageName = (activeTask.title ?? "").trim().toLowerCase();
+    const matchedStage =
+      stagesList.find(
+        (s: any) =>
+          (activeTask.stageId && String(s.id) === String(activeTask.stageId)) ||
+          (s.stage_name ?? s.name ?? "").trim().toLowerCase() === taskStageName
+      ) ?? (stagesList.length === 1 ? stagesList[0] : undefined);
+    return (
+      matchedStage?.form_fields ??
+      matchedStage?.formFields ??
+      matchedStage?.fields ??
+      []
+    );
+  }, [activeTask, activeWorkflowDetail, activeInstanceDetail]);
+
+  const submitFormMutation = useMutation({
+    mutationFn: () =>
+      submitStageInstance(activeTask!.stageInstanceId!, stageFormValues),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-work-tasks"] });
+      showToast("Stage form submitted successfully.");
+    },
+    onError: (err: any) => {
+      showToast(err?.message ?? "Failed to submit stage form.");
+    },
+  });
 
   const counts = useMemo(
     () => ({
@@ -187,10 +366,31 @@ export default function MyTasksPage() {
 
       {/* Task Cards Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filteredTasks.map((task) => {
+        {(!mounted || isTasksLoading) ? (
+          Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/75 p-5 shadow-xs animate-pulse"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-5 w-24 rounded-full bg-slate-200" />
+                  <div className="h-4 w-16 rounded bg-slate-200" />
+                </div>
+                <div className="h-5 w-3/4 rounded bg-slate-200" />
+                <div className="h-4 w-1/2 rounded bg-slate-200" />
+                <div className="h-3 w-full rounded bg-slate-100" />
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                <div className="h-4 w-20 rounded bg-slate-200" />
+                <div className="h-8 w-24 rounded-full bg-slate-200" />
+              </div>
+            </div>
+          ))
+        ) : filteredTasks.map((task) => {
           const totalCheck = task.checklist?.length || 0;
           const doneCheck =
-            task.checklist?.filter((c) => c.completed).length || 0;
+            task.checklist?.filter((c: { completed: any; }) => c.completed).length || 0;
 
           return (
             <div
@@ -291,18 +491,146 @@ export default function MyTasksPage() {
                   {activeTask.title}
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">
-                  {activeTask.description ||
-                    `Complete assigned requirements for ${activeTask.clientName} before ${activeTask.dueDate}.`}
+                  {activeTask.description || "—"}
                 </p>
               </div>
-
               <button
                 type="button"
-                onClick={() => setOpenTaskId(null)}
+                onClick={() => {
+                  setOpenTaskId(null);
+                  setStageFormValues({});
+                }}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
+            </div>
+
+            {/* Client Data */}
+            <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Client Details
+              </p>
+              <div className="mt-2 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                <div>
+                  <span className="text-slate-500">Name: </span>
+                  <span className="font-semibold text-[#14243B]">
+                    {activeTask.clientName}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500">Phone: </span>
+                  <span className="font-semibold text-[#14243B]">
+                    {activeTask.clientPhone || "—"}
+                  </span>
+                </div>
+                <div className="truncate">
+                  <span className="text-slate-500">Email: </span>
+                  <span className="font-semibold text-[#14243B]">
+                    {activeTask.clientEmail || "—"}
+                  </span>
+                </div>
+                <div className="sm:col-span-3">
+                  <span className="text-slate-500">Workflow: </span>
+                  <span className="font-semibold text-[#14243B]">
+                    {activeTask.caseTitle}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Stage Custom Form */}
+            <div className="mt-4 rounded-xl border border-slate-200/80 bg-white p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Stage Custom Form ({activeTask.title})
+              </p>
+              {isWorkflowDetailLoading || isInstanceDetailLoading ? (
+                <div className="mt-3 space-y-2 animate-pulse">
+                  <div className="h-8 w-full rounded-lg bg-slate-100" />
+                  <div className="h-8 w-full rounded-lg bg-slate-100" />
+                </div>
+              ) : activeStageFormFields.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-500">
+                  No custom form fields configured for this stage.
+                </p>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitFormMutation.mutate();
+                  }}
+                  className="mt-3 space-y-3"
+                >
+                  {activeStageFormFields.map((field: any, idx: number) => {
+                    const key = field.field_key ?? field.name ?? field.label ?? `field_${idx}`;
+                    const label = field.field_label ?? field.label ?? key;
+                    const type = (field.field_type ?? field.type ?? "text").toLowerCase();
+                    const required = Boolean(field.is_required ?? field.required);
+                    return (
+                      <div key={key} className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#14243B]">
+                          {label}
+                          {required && <span className="text-rose-500"> *</span>}
+                        </label>
+                        {type === "textarea" ? (
+                          <textarea
+                            required={required}
+                            value={stageFormValues[key] ?? ""}
+                            onChange={(e) =>
+                              setStageFormValues((prev) => ({ ...prev, [key]: e.target.value }))
+                            }
+                            rows={2}
+                            className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-[#CA8E1F]"
+                          />
+                        ) : type === "select" ? (
+                          <select
+                            required={required}
+                            value={stageFormValues[key] ?? ""}
+                            onChange={(e) =>
+                              setStageFormValues((prev) => ({ ...prev, [key]: e.target.value }))
+                            }
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-[#CA8E1F]"
+                          >
+                            <option value="">Select...</option>
+                            {(Array.isArray(field.options) ? field.options : []).map((opt: any) => (
+                              <option key={String(opt)} value={String(opt)}>
+                                {String(opt)}
+                              </option>
+                            ))}
+                          </select>
+                        ) : type === "checkbox" ? (
+                          <input
+                            type="checkbox"
+                            checked={Boolean(stageFormValues[key])}
+                            onChange={(e) =>
+                              setStageFormValues((prev) => ({ ...prev, [key]: e.target.checked }))
+                            }
+                            className="h-4 w-4 accent-[#CA8E1F]"
+                          />
+                        ) : (
+                          <input
+                            type={type === "number" || type === "date" ? type : "text"}
+                            required={required}
+                            value={stageFormValues[key] ?? ""}
+                            onChange={(e) =>
+                              setStageFormValues((prev) => ({ ...prev, [key]: e.target.value }))
+                            }
+                            className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-[#CA8E1F]"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="submit"
+                    disabled={submitFormMutation.isPending}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#14243B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e3556] disabled:opacity-60"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {submitFormMutation.isPending ? "Submitting..." : "Submit Stage Form"}
+                  </button>
+                </form>
+              )}
             </div>
 
             {/* Workflow Action Buttons */}
@@ -310,14 +638,12 @@ export default function MyTasksPage() {
               {activeTask.status === "Pending" && (
                 <button
                   type="button"
-                  onClick={() => {
-                    startTaskWork(activeTask.id);
-                    showToast("Work started — status changed to In Progress.");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#CA8E1F] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B47B14]"
+                  disabled={startTaskMutation.isPending || acceptTaskMutation.isPending}
+                  onClick={() => startTaskMutation.mutate(activeTask.id)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#CA8E1F] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B47B14] disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <Play className="h-3.5 w-3.5" />
-                  Start Work
+                  {startTaskMutation.isPending ? "Starting..." : "Start Work"}
                 </button>
               )}
 
@@ -380,7 +706,7 @@ export default function MyTasksPage() {
                         completed: activeTask.status !== "Pending",
                       },
                     ]
-                ).map((item) => (
+                ).map((item: any) => (
                   <button
                     key={item.id}
                     type="button"
@@ -422,7 +748,7 @@ export default function MyTasksPage() {
                 </span>
               </div>
               <div className="space-y-2">
-                {(activeTask.uploadedFiles || []).map((file) => (
+                {(activeTask.uploadedFiles || []).map((file: any) => (
                   <div
                     key={file.id}
                     className="flex items-center justify-between rounded-lg border border-slate-200/70 bg-white px-3 py-2 text-xs"
@@ -455,7 +781,7 @@ export default function MyTasksPage() {
               </h3>
 
               <div className="mb-3 max-h-40 space-y-2 overflow-y-auto">
-                {(activeTask.comments || []).map((c) => (
+                {(activeTask.comments || []).map((c: { id: React.Key | null | undefined; type: string; author: string | number | bigint | boolean | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | Promise<string | number | bigint | boolean | React.ReactPortal | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | null | undefined> | null | undefined; timestamp: string | number | bigint | boolean | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | Promise<string | number | bigint | boolean | React.ReactPortal | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | null | undefined> | null | undefined; message: string | number | bigint | boolean | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | Promise<string | number | bigint | boolean | React.ReactPortal | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | null | undefined> | null | undefined; }) => (
                   <div
                     key={c.id}
                     className={`rounded-lg p-2.5 text-xs ${

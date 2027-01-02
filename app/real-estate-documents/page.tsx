@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getWorkflows } from "../lib/api";
+import { getWorkflows, getWorkflowById, getClientsByWorkflow } from "../lib/api";
 import DocumentClientDetailDialog, { DocBuildStage, EditClientDialog, HoldReasonDialog } from "../components/DocumentClientDetailDialog";
 import { getStagesForCategory, getStageStyle } from "../data/documentProcessStages";
 import {
@@ -35,6 +35,10 @@ interface ClientDocCard {
   phone: string;
   email: string;
   stage: BuildStage;
+  stageStatus?: string;
+  assignedTo?: string;
+  assignedEmployeeName?: string;
+  assignedTeamName?: string;
   docCategory: string;
   docCount: number;
   createdAt: string;
@@ -210,7 +214,6 @@ export default function RealEstateDocumentsPage() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [mobileCatsOpen, setMobileCatsOpen] = useState(false);
   const [holdTarget, setHoldTarget] = useState<{ client: ClientDocCard; holdType: "Hold" | "Hold by Client" } | null>(null);
-  const selectedClient = useMemo(() => clients.find((cl) => cl.id === selectedClientId) ?? null, [clients, selectedClientId]);
 
   const { data: workflowsData } = useQuery({
     queryKey: ["workflows"],
@@ -234,6 +237,94 @@ export default function RealEstateDocumentsPage() {
     }));
   }, [workflowsData]);
 
+  const matchedWorkflow = useMemo(() => {
+    if (selectedCategory === "All") return null;
+    return (
+      apiWorkflows.find(
+        (w: any) => w.name.toLowerCase() === selectedCategory.toLowerCase()
+      ) ?? null
+    );
+  }, [apiWorkflows, selectedCategory]);
+
+  const { data: fullWorkflowData } = useQuery({
+    queryKey: ["workflow-detail", matchedWorkflow?.id],
+    queryFn: () => getWorkflowById(matchedWorkflow!.id),
+    enabled: Boolean(matchedWorkflow?.id),
+    retry: false,
+  });
+
+  const { data: clientsByWorkflowData } = useQuery({
+    queryKey: ["clients-by-workflow", matchedWorkflow?.id],
+    queryFn: () =>
+      getClientsByWorkflow(
+        matchedWorkflow?.id ? { workflow_template_id: matchedWorkflow.id } : undefined
+      ),
+    enabled: mounted,
+    retry: false,
+  });
+
+  const apiClients: ClientDocCard[] = useMemo(() => {
+    const raw = Array.isArray(clientsByWorkflowData)
+      ? clientsByWorkflowData
+      : (clientsByWorkflowData as any)?.data ??
+        (clientsByWorkflowData as any)?.clients ??
+        [];
+    if (!Array.isArray(raw)) return [];
+    return raw.map((c: any) => {
+      const name = c.client_name ?? c.name ?? "Client";
+      const initials = name
+        .split(" ")
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p: string) => p[0]?.toUpperCase() ?? "")
+        .join("") || "CL";
+      return {
+        id: String(c.id ?? c.client_id ?? c.workflow_instance_id ?? Math.random()),
+        name,
+        initials,
+        phone: c.mobile_number ?? c.phone ?? "",
+        email: c.email ?? "",
+        stage: (c.current_stage_name ?? c.stage ?? "Documents Pending") as BuildStage,
+        stageStatus: c.current_stage_status ?? c.stage_status ?? undefined,
+        assignedTo: c.assigned_to_name ?? c.assigned_to ?? undefined,
+        assignedEmployeeName: c.assigned_employee_name ?? undefined,
+        assignedTeamName: c.assigned_team_name ?? undefined,
+        docCategory: c.workflow_name ?? c.document_type ?? selectedCategory,
+        docCount: Number(c.docCount ?? 0),
+        createdAt: c.created_at
+          ? new Date(c.created_at).toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
+          : "",
+      };
+    });
+  }, [clientsByWorkflowData, selectedCategory]);
+
+  const activeClientsList = mounted && clientsByWorkflowData ? apiClients : clients;
+  const selectedClient = useMemo(
+    () => activeClientsList.find((cl) => cl.id === selectedClientId) ?? null,
+    [activeClientsList, selectedClientId]
+  );
+
+  const selectedWorkflowStages: string[] = useMemo(() => {
+    const tpl =
+      (fullWorkflowData as any)?.data ??
+      (fullWorkflowData as any)?.template ??
+      fullWorkflowData;
+    const rawStages = tpl?.stages;
+    if (Array.isArray(rawStages) && rawStages.length > 0) {
+      return [...rawStages]
+        .sort(
+          (a: any, b: any) =>
+            Number(a.stage_order ?? a.sequence ?? 0) -
+            Number(b.stage_order ?? b.sequence ?? 0)
+        )
+        .map((s: any) => s.stage_name ?? s.name ?? String(s));
+    }
+    return matchedWorkflow?.stages ?? [];
+  }, [fullWorkflowData, matchedWorkflow]);
   const sidebarCategories = useMemo(() => {
     if (mounted && apiWorkflows.length > 0) {
       return apiWorkflows.map((w: any) => w.name as string);
@@ -248,10 +339,11 @@ export default function RealEstateDocumentsPage() {
 
   const filteredClients = useMemo(() => {
     const q = clientSearch.trim().toLowerCase();
-    return clients.filter((c) => {
+    return activeClientsList.filter((c) => {
       const matchesStage = activeStage === "All" || c.stage === activeStage;
       const matchesCat =
-        selectedCategory === "All" || c.docCategory === selectedCategory;
+        selectedCategory === "All" ||
+        c.docCategory.toLowerCase() === selectedCategory.toLowerCase();
       const matchesSearch =
         !q ||
         c.name.toLowerCase().includes(q) ||
@@ -259,7 +351,7 @@ export default function RealEstateDocumentsPage() {
         c.phone.includes(q);
       return matchesStage && matchesCat && matchesSearch;
     });
-  }, [activeStage, selectedCategory, clientSearch]);
+  }, [activeClientsList, activeStage, selectedCategory, clientSearch]);
 
   return (
     <div className="space-y-5">
@@ -362,9 +454,9 @@ export default function RealEstateDocumentsPage() {
                 <Folder className="h-3.5 w-3.5 shrink-0 text-[#CA8E1F]" />
                 <span className="truncate">ALL DOCUMENTS</span>
               </span>
-              <span className="ml-auto flex items-center gap-1"><span className="rounded-full bg-[#CA8E1F]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#B47B14]">{clients.length}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></span>
+              <span className="ml-auto flex items-center gap-1"><span className="rounded-full bg-[#CA8E1F]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#B47B14]">{activeClientsList.length}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></span>
             </button>
-            {filteredCategories.map((cat) => {
+            {filteredCategories.map((cat: string) => {
               const isSelected = selectedCategory === cat;
               return (
                 <button
@@ -381,7 +473,7 @@ export default function RealEstateDocumentsPage() {
                     <Folder className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     <span className="truncate">{cat}</span>
                   </span>
-                  <span className="ml-auto flex items-center gap-1"><span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{clients.filter((cl) => cl.docCategory === cat).length}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></span>
+                  <span className="ml-auto flex items-center gap-1"><span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{activeClientsList.filter((cl) => cl.docCategory.toLowerCase() === cat.toLowerCase()).length}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></span>
                 </button>
               );
             })}
@@ -401,14 +493,22 @@ export default function RealEstateDocumentsPage() {
         <div className="lg:col-span-9">
           {/* Connected Folder-Style Stage Tabs */}
           <div className="flex flex-wrap items-end gap-1 rounded-t-2xl bg-slate-100/75 px-2 pt-2 backdrop-blur-md">
-            {getStagesForCategory(selectedCategory).map((tab) => {
+            {(mounted && selectedCategory !== "All" && selectedWorkflowStages.length > 0
+              ? selectedWorkflowStages.map((s: string) => ({
+                  label: s as BuildStage,
+                  icon: FileText,
+                  badgeClass: "bg-amber-50 text-amber-800",
+                  dotClass: "bg-amber-500",
+                }))
+              : getStagesForCategory(selectedCategory)
+            ).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeStage === tab.label;
-              const actualCount = clients.filter(
+              const actualCount = activeClientsList.filter(
                 (c) =>
                   c.stage === tab.label &&
                   (selectedCategory === "All" ||
-                    c.docCategory === selectedCategory)
+                    c.docCategory.toLowerCase() === selectedCategory.toLowerCase())
               ).length;
               return (
                 <button
@@ -465,11 +565,11 @@ export default function RealEstateDocumentsPage() {
 
           {/* 2-Column Client Cards Grid */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {filteredClients.map((client) => {
+            {filteredClients.map((client, idx) => {
               const stageMeta = getStageStyle(client.stage);
               return (
                 <div
-                  key={client.id} onClick={() => setSelectedClientId(client.id)} className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-2xl p-4 shadow-xs transition hover:border-[#CA8E1F]/60 hover:shadow-md"
+                  key={`${client.id}-${idx}`} onClick={() => setSelectedClientId(client.id)} className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white/65 backdrop-blur-2xl p-4 shadow-xs transition hover:border-[#CA8E1F]/60 hover:shadow-md"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -488,6 +588,12 @@ export default function RealEstateDocumentsPage() {
                           <Mail className="h-3 w-3" />
                           {client.email}
                         </p>
+                        {(client.assignedEmployeeName || client.assignedTeamName) && (
+                          <p className="mt-1 truncate text-[11px] font-medium text-[#14243B]">
+                            {client.assignedEmployeeName ?? "Unassigned"}
+                            {client.assignedTeamName ? ` · ${client.assignedTeamName}` : ""}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -502,6 +608,11 @@ export default function RealEstateDocumentsPage() {
                         }`}
                       />
                       {client.stage}
+                      {client.stageStatus && (
+                        <span className="opacity-75 font-medium">
+                          · {client.stageStatus.replace(/_/g, " ")}
+                        </span>
+                      )}
                     </span>
                   </div>
 

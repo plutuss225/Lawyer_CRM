@@ -733,6 +733,22 @@ export async function startQuotationWorkflow(quotationId: string | number) {
 }
 
 // Employee Execution ("My Work")
+export async function getTaskDocumentTypes() {
+  return apiFetch<{ data?: any[]; document_types?: any[] }>("/api/tasks/document-types");
+}
+
+export async function createTaskDocumentType(payload: {
+  name: string;
+  code?: string;
+  payment_condition?: string;
+  description?: string;
+}) {
+  return apiFetch("/api/tasks/document-types", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function getMyWorkTasks() {
   return apiFetch<{ data?: any[]; tasks?: any[] }>("/api/tasks/my-work");
 }
@@ -1539,4 +1555,17 @@ export async function rejectAdminLeave(
 
 export async function getWorkflowInstance(instanceId: string | number) {
   return apiFetch(`/api/workflow-engine/instances/${instanceId}`);
+}
+
+export async function getClientsByWorkflow(params?: {
+  workflow_template_id?: string;
+  stage_id?: string;
+  stage_status?: string;
+}) {
+  const search = new URLSearchParams();
+  if (params?.workflow_template_id) search.set("workflow_template_id", params.workflow_template_id);
+  if (params?.stage_id) search.set("stage_id", params.stage_id);
+  if (params?.stage_status) search.set("stage_status", params.stage_status);
+  const qs = search.toString();
+  return apiFetch(`/api/clients/by-workflow${qs ? `?${qs}` : ""}`);
 }
